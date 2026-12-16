@@ -75,3 +75,21 @@ The reviewer found nothing deprecated.
 - Smaller fixes: the removal steps would have broken example 1 or 2, and `list-timers` was described inaccurately.
 
 The reviewer found nothing deprecated.
+
+## 2026-12-16: Chapter 4, socket activation
+
+**Asked for:** the fourth chapter, with the `/healthz` page that Bash cannot serve by itself.
+
+**Planned:** the handler reads from the network, so Claude ran it as an unprivileged temporary user from the start instead of waiting for the hardening chapter.
+
+**What the AI got wrong,** found by a separate review agent before the first push:
+
+- The live test would have failed on EL8 every time. That release keeps the next copy of a socket's service loaded but inactive, and the test counted it as running.
+- The chapter said that a flood of connections shuts the socket down. That is true on EL8 and EL9, but EL10 has a second limit that slows connections down first.
+- The handler refused HEAD requests, which some monitoring tools send, so a healthy agent could have been reported as down.
+- The last test accepted any error as proof that the port was closed. It now requires a refused connection.
+- The troubleshooting table left out two causes of an empty answer.
+
+The reviewer found nothing deprecated.
+
+**Also:** a Claude Code safety check blocked one command because it ended with a forced delete. The same facts were gathered without writing any files.
