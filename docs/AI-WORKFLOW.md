@@ -28,4 +28,19 @@ One short entry per milestone: what was asked for, how it was planned, what the 
 - The first version of `verify-units.sh` picked a function by building its name at run time. ShellCheck reported the functions as unreachable, and the code was made explicit.
 - The first self-test only checked that bad units were rejected, not why. Run in an incomplete test environment, it reported success because the check itself had crashed. It now requires the expected error message.
 
-**Not proven yet:** no container has been booted. Whether EL8's systemd 239 starts on GitHub's runner will be known after the first CI run.
+**Result:** the first CI run booted all three releases, including EL8's systemd 239, which had been the plan's main risk.
+
+## 2026-12-16: Chapter 1, a minimal service
+
+**Asked for:** the first chapter, with its agent, unit, live test and explanation.
+
+**Planned:** the test was written first. systemd reports success even when SIGTERM simply kills a program, so the test checks that the agent handled the signal itself.
+
+**What the AI got wrong,** found by a separate review agent before the first push:
+
+- The chapter said `Type=exec` needs EL9 or later. Claude had relied on the upstream version number, but Red Hat backported it to EL8. The live test now checks it on every release.
+- The chapter implied that the journal keeps logs across reboots. On EL8 and EL9 it normally does not.
+- The reason given for the agent's `sleep` and `wait` pattern left out that systemd signals the `sleep` process too. The reviewer showed this by testing both variants.
+- Smaller fixes: overstated test coverage in the README, a missing cause of `203/EXEC`, and test cleanup that could have left a failed state behind.
+
+The reviewer found nothing deprecated in the unit.

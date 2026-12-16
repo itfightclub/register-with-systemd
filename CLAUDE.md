@@ -15,7 +15,7 @@ The dev container cannot start units: systemd is not PID 1 and there is no podma
 ## Conventions
 
 - The agent and all scripts are Bash and must run on Bash 4.4 (EL8). No `EPOCHSECONDS` or other Bash 5 features in code that runs on EL8.
-- Base units use only directives that systemd 239 (EL8) knows. Newer directives go in a drop-in named `*-el9.conf` or `*-el10.conf`; older releases skip it.
+- Base units use only directives that systemd 239 (EL8) knows. Newer directives go in a drop-in named `*-el9.conf` or `*-el10.conf`; older releases skip it. Check the real EL package, not the upstream version number: Red Hat backports features, such as `Type=exec` to EL8.
 - Never trust a plain `systemd-analyze verify`: it exits 0 on a misspelled directive. Use `scripts/verify-units.sh`.
 - Install units with `install -m 0644`. The working tree may show every file as 0777.
 - Git ignores mode changes here, so mark new scripts with `git add --chmod=+x FILE`.
