@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the heartbeat agent every 15 minutes
+Documentation=https://github.com/itfightclub/register-with-systemd
+
+[Timer]
+OnCalendar=*:0/15
+Persistent=true
+
+[Install]
+WantedBy=timers.target
