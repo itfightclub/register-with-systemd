@@ -5,6 +5,7 @@
 #
 # A unit is checked together with everything else in its example directory,
 # because a socket needs its service and a drop-in needs its parent unit.
+# The parent may also come from an earlier example, the nearest one that has it.
 # Drop-ins named *-el9.conf or *-el10.conf are skipped on older releases.
 set -euo pipefail
 
@@ -55,6 +56,25 @@ stage_units() { # SOURCE DEST
         fi
         install -D -m 0644 "$file" "$2/$(basename "$(dirname "$file")")/$dropin" || return 1
     done < <(find "$1" -mindepth 2 -maxdepth 2 -type f -path '*.d/*.conf')
+    stage_parents "$1" "$2"
+}
+
+# A drop-in without its unit would not be checked at all, so find the unit.
+stage_parents() { # SOURCE DEST
+    local dropins unit sibling parent
+    while IFS= read -r dropins; do
+        unit=$(basename "$dropins" .d)
+        [[ ! -e $2/$unit ]] || continue
+        parent=
+        for sibling in "$(dirname "$1")"/*/; do
+            [[ ${sibling%/} < $1 && -f $sibling$unit ]] && parent=$sibling$unit
+        done
+        if [[ -z $parent ]]; then
+            echo "no unit found for the drop-ins in ${dropins##*/}"
+            return 1
+        fi
+        install -D -m 0644 "$parent" "$2/$unit" || return 1
+    done < <(find "$1" -mindepth 1 -maxdepth 1 -type d -name '*.d')
 }
 
 # Programs named in Exec*= lines, without systemd's prefix characters.
