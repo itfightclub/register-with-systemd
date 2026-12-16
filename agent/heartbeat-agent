@@ -1,0 +1,26 @@
+#!/bin/bash
+# heartbeat-agent: a tiny long-running program to practise systemd with.
+# It writes to standard output and leaves logging to whatever started it.
+set -u
+
+interval=5
+sleep_pid=
+
+stop() {
+    echo "stopping"
+    [[ -z $sleep_pid ]] || kill "$sleep_pid" 2>/dev/null
+    exit 0
+}
+trap stop TERM INT
+
+count=0
+while true; do
+    count=$((count + 1))
+    echo "heartbeat $count"
+    # Bash runs a trap only between commands. Waiting on a background sleep
+    # lets the signal interrupt straight away.
+    sleep "$interval" &
+    sleep_pid=$!
+    wait "$sleep_pid"
+    sleep_pid=
+done

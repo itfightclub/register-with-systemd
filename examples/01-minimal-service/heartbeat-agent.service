@@ -1,0 +1,9 @@
+[Unit]
+Description=Heartbeat agent
+Documentation=https://github.com/itfightclub/register-with-systemd
+
+[Service]
+ExecStart=/usr/local/libexec/heartbeat-agent
+
+[Install]
+WantedBy=multi-user.target
