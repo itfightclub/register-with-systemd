@@ -110,3 +110,5 @@ The reviewer found nothing deprecated.
 - Smaller fixes: a step title that promised too much, two statements that were too absolute, and incomplete advice on writable directories.
 
 The reviewer found nothing deprecated.
+
+**CI:** passed on the first run, and supplied the EL8 and EL10 scores. They held a surprise that is now in the chapter: EL8 gets a better final score than EL9 with less protection, because its systemd does not know the options it lacks.
