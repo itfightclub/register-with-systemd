@@ -42,6 +42,9 @@ install -D -m 0644 %{SOURCE3} %{buildroot}%{_unitdir}/heartbeat-agent.service.d/
 %systemd_preun heartbeat-agent.service
 
 %postun
+# EL8 would restart the service before it reads the new unit, and EL9 and EL10
+# would remember a removed unit.
+systemctl daemon-reload >/dev/null 2>&1 || :
 %systemd_postun_with_restart heartbeat-agent.service
 
 %files
