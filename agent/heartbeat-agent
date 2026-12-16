@@ -1,7 +1,16 @@
 #!/bin/bash
 # heartbeat-agent: a tiny long-running program to practise systemd with.
 # It writes to standard output and leaves logging to whatever started it.
+#
+# Usage: heartbeat-agent          run until stopped
+#        heartbeat-agent --once   log one heartbeat and exit
 set -u
+
+case ${1:-} in
+    "") ;;
+    --once) echo "heartbeat"; exit 0 ;;
+    *) echo "unknown option: $1" >&2; exit 64 ;;
+esac
 
 interval=${HEARTBEAT_INTERVAL:-5}
 sleep_pid=
