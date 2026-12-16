@@ -39,7 +39,7 @@ trap cleanup EXIT
 fail() { echo "FAIL $*" >&2; exit 1; }
 
 echo "-- scores"
-./scores.sh 2.0
+./scores.sh 1.0
 
 echo "-- the hardened agent still works"
 install -D -m 0755 ../../agent/heartbeat-agent "$program"
