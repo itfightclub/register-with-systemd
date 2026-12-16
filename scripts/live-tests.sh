@@ -1,6 +1,8 @@
 #!/bin/bash
 # Runs INSIDE a booted AlmaLinux init container, started by run-live.sh.
-# Proves systemd works there, verifies the units, then runs every example's test.sh.
+# Proves systemd works there, verifies the units, then runs each example's test.sh.
+#
+# Usage: live-tests.sh [EXAMPLE-DIRECTORY/...]   (default: all of them)
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -36,7 +38,8 @@ echo "== verify-units self-test with this release's systemd"
 scripts/test-verify-units.sh
 
 shopt -s nullglob
-examples=(examples/*/)
+examples=("$@")
+(($#)) || examples=(examples/*/)
 if ((${#examples[@]} == 0)); then
     echo "no examples yet"
     exit 0
@@ -45,6 +48,11 @@ scripts/verify-units.sh "${examples[@]}"
 
 failed=()
 for dir in "${examples[@]}"; do
+    if [[ -e ${dir}build.sh && -z ${RPM_DIR:-} ]]; then
+        if (($#)); then echo "FAIL: RPM_DIR is not set" >&2; exit 1; fi
+        echo "== SKIPPED ${dir}test.sh: it needs packages, so the rpm job runs it"
+        continue
+    fi
     echo "== ${dir}test.sh"
     if "${dir}test.sh"; then echo "ok   $dir"; else failed+=("$dir"); fi
 done

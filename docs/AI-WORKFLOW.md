@@ -137,3 +137,23 @@ The reviewer found nothing deprecated.
 **Changed:** reviews now have their own agent file with a fixed checklist and a cheaper model, starting with chapter 7. `CLAUDE.md` now tells Claude to suggest `/clear` between chapters, because one long session had cost far more re-reading than all the reviews.
 
 **Not known yet:** whether the cheaper model finds as much. If chapter 7's review looks thin, it goes back.
+
+## 2026-12-16: Chapter 7, RPM packaging
+
+**Asked for:** the seventh and last chapter.
+
+**Planned:** the test upgrades to a made-up next version in which the program, the unit and the default settings have all changed, so it can tell whether a restart picked up each of them. Claude read the macros and triggers in the real EL8 and EL10 packages first, because EL8 restarts services in a different way.
+
+**What the AI got wrong:**
+
+- The first made-up version had a broken unit, because `sed` read `[Service]` as a pattern. Claude saw this when it printed the contents of the built package.
+- Claude committed three scripts without their executable bit, and noticed before the push.
+- Found by a separate review agent before the first push: the test would have passed without `%systemd_post`. It only checked that the service is disabled after installing, which is the default anyway. It now also installs the package with a preset that enables the service.
+- The reviewer also suspected that the packaging job could pass with its only test skipped. A skip there is now a failure.
+- Smaller fixes: an ambiguous sentence about `%systemd_postun`, and leftover packages when an output directory is reused.
+
+The reviewer found nothing deprecated.
+
+**CI:** the first run failed on all three releases, and the test was right. The chapter said that a package does not need `systemctl daemon-reload`, because systemd's package takes care of it. Claude had believed the comments in that package, and the reviewer had confirmed the claim from the same source. In reality, EL8 restarted the service with the old unit, and EL9 and EL10 did not forget a removed unit. Claude reproduced both by installing the packages into scratch directories with a stand-in `systemctl` that logs its calls. There, the distribution's own `cronie` package was not followed by a reload on removal either. One line in `%postun` fixes both.
+
+**The cheaper reviewer:** this was its first chapter. It found an important gap in the test, but also confirmed a claim that was wrong. So had Claude, on the more expensive model. Only running the package settled it.
