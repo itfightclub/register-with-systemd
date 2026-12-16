@@ -44,3 +44,18 @@ One short entry per milestone: what was asked for, how it was planned, what the 
 - Smaller fixes: overstated test coverage in the README, a missing cause of `203/EXEC`, and test cleanup that could have left a failed state behind.
 
 The reviewer found nothing deprecated in the unit.
+
+## 2026-12-16: Chapter 2, restarts, dependencies and settings
+
+**Asked for:** the second chapter. In between, the maintainer added branch protection and a limited GitHub token, so Claude can read CI logs and open pull requests but cannot merge.
+
+**Planned:** directives were checked against each release's source first. That turned up two traps the chapter now teaches: `StartLimitIntervalSec=` is ignored in `[Service]`, and a long `RestartSec=` can stop the default limit from ever triggering.
+
+**What the AI got wrong,** found by a separate review agent before the first push:
+
+- One test could not fail. It claimed to prove that an invalid setting is not retried, but without that feature the start limit leads to the same final state a few seconds later. It now checks that no restart was tried.
+- The test for `Requires=` without `After=` did not show that the service was already running before the database failed, which is the point of the example.
+- The chapter's start-limit rule left out the time the program runs before each crash.
+- Smaller fixes: a journal check that could fail on a slow machine, two inaccurate descriptions of log output, and install steps that left an older copy of the service running.
+
+The reviewer found nothing deprecated.

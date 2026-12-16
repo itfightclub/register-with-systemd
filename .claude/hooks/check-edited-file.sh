@@ -19,7 +19,7 @@ case $file in
         check=(actionlint "$file") ;;
     *)
         head -n 1 "$file" | grep -qE '^#!.*\b(ba)?sh\b' || [[ $file == *.sh ]] || exit 0
-        check=(shellcheck "$file") ;;
+        check=(shellcheck -x -P SCRIPTDIR "$file") ;;
 esac
 
 if ! output=$("${check[@]}" 2>&1); then

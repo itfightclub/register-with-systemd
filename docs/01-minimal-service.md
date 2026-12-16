@@ -44,6 +44,7 @@ sudo journalctl -u heartbeat-agent.service -o cat
 Among systemd's own messages you should see:
 
 ```text
+starting, one heartbeat every 5s
 heartbeat 1
 heartbeat 2
 ```
@@ -93,7 +94,7 @@ Start with `systemctl status heartbeat-agent.service`, then `sudo journalctl -u 
 | A directive seems to be ignored | It may be misspelled. systemd logs a warning and carries on. `systemd-analyze verify FILE` prints the warning, but exits 0, so read its output |
 | `Permission denied`, though the file mode is right | Possibly SELinux. Install files with `install` or `cp`, not `mv`, which keeps the old label. `sudo restorecon -v /usr/local/libexec/heartbeat-agent` resets it |
 
-If the program crashes, this service stays down. Chapter 2 fixes that.
+If the program crashes, this service stays down. [Chapter 2](02-restart-and-dependencies.md) fixes that.
 
 ## What was tested
 

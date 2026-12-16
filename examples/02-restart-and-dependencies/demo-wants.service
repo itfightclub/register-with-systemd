@@ -1,0 +1,7 @@
+[Unit]
+Description=Demo app that prefers to have the database
+Wants=demo-database.service
+After=demo-database.service
+
+[Service]
+ExecStart=/usr/bin/sleep infinity

@@ -3,8 +3,13 @@
 # It writes to standard output and leaves logging to whatever started it.
 set -u
 
-interval=5
+interval=${HEARTBEAT_INTERVAL:-5}
 sleep_pid=
+
+if [[ ! $interval =~ ^[1-9][0-9]*$ ]]; then
+    echo "HEARTBEAT_INTERVAL must be a whole number from 1, got '$interval'" >&2
+    exit 78 # the usual code for a configuration error (EX_CONFIG)
+fi
 
 stop() {
     echo "stopping"
@@ -13,6 +18,7 @@ stop() {
 }
 trap stop TERM INT
 
+echo "starting, one heartbeat every ${interval}s"
 count=0
 while true; do
     count=$((count + 1))
