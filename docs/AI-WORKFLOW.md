@@ -93,3 +93,5 @@ The reviewer found nothing deprecated.
 The reviewer found nothing deprecated.
 
 **Also:** a Claude Code safety check blocked one command because it ended with a forced delete. The same facts were gathered without writing any files.
+
+**CI:** all three live tests passed on the first run, but the static job failed because Docker Hub refused the base image download with `too many requests`. Claude compared the images on Docker Hub and Quay: the three test images are identical, and the base image has the same contents with slightly different metadata. The maintainer chose to switch to Quay, which needs no login.
