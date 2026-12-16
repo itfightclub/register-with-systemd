@@ -1,0 +1,31 @@
+# How this project is built with Claude Code
+
+One short entry per milestone: what was asked for, how it was planned, what the AI got wrong and how that was caught, and what the maintainer decided.
+
+## 2026-12-16: Planning and the move to AlmaLinux
+
+**Asked for:** read the repo, test the tools, and write a plan before any code.
+
+**Planned:** Claude tried the tools on throwaway units before writing the test strategy. That showed that `systemd-analyze verify` exits 0 on a misspelled directive, and that RPMs built on Ubuntu contained the literal text `%systemd_post` instead of a working script.
+
+**What the AI got wrong:**
+
+- The first plan worked around Ubuntu's missing RPM macros with a smoke-test build instead of questioning the platform. The maintainer moved the project to AlmaLinux, which removed the problem.
+- It recommended Python for the agent. The maintainer chose Bash, which needs no runtime to be installed.
+
+**The maintainer decided:** AlmaLinux everywhere, a Bash agent, support for EL 8, 9 and 10, container-only testing, and one pull request per chapter.
+
+**A consequence:** Bash cannot listen on a port, so `/healthz` moved to the socket activation chapter.
+
+## 2026-12-16: Workflow, checks and CI
+
+**Asked for:** `CLAUDE.md`, hooks, a chapter skill and this log, plus CI that boots all three releases.
+
+**Built:** one strict unit check, `scripts/verify-units.sh`, shared by the hook, the local checks and CI. It has its own test with deliberately broken units.
+
+**What the AI got wrong:**
+
+- The first version of `verify-units.sh` picked a function by building its name at run time. ShellCheck reported the functions as unreachable, and the code was made explicit.
+- The first self-test only checked that bad units were rejected, not why. Run in an incomplete test environment, it reported success because the check itself had crashed. It now requires the expected error message.
+
+**Not proven yet:** no container has been booted. Whether EL8's systemd 239 starts on GitHub's runner will be known after the first CI run.
