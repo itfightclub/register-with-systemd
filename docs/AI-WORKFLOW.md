@@ -127,3 +127,5 @@ The reviewer found nothing deprecated.
 - The reviewer also corrected the rate limit, which grows with free disk space, and an incomplete warning about line breaks in messages.
 
 The reviewer found nothing deprecated.
+
+**CI:** passed on the first run, but reading the logs showed that one test proved nothing. The containers already had `/var/log/journal`, and journald stores logs on disk whenever that directory exists, so the storage test would have passed without our setting. Neither Claude nor the reviewer had caught this before the push. The test now removes the directory and checks that logs stay in memory before it adds the setting.

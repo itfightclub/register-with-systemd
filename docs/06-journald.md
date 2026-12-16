@@ -161,6 +161,6 @@ CI checks on AlmaLinux 8, 9 and 10 that:
 - `<4>` makes a warning, and `LogExtraFields=` adds a field
 - journald ignores a forged `_UID`
 - 50 messages from short-lived processes can all be found by their own field
-- with the file above, new entries are stored on disk
+- without `/var/log/journal`, logs stay in memory, and with the file above they are stored on disk
 
 Not tested: a real reboot, the size limit, the rate limit, and how often the last message would be lost without `KillMode=mixed`.

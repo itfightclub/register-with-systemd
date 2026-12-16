@@ -17,8 +17,6 @@ journald=/etc/systemd/journald.conf.d/persistent.conf
 hardened=../05-hardening
 # shellcheck source=/dev/null
 release=$(. /etc/os-release && echo "${VERSION_ID%%.*}")
-had_storage=no
-[[ ! -d /var/log/journal ]] || had_storage=yes
 
 cleanup() {
     local rc=$?
@@ -34,7 +32,7 @@ cleanup() {
     systemctl reset-failed "$unit" "$demo" 2>/dev/null || true
     if [[ -e $journald ]]; then
         rm -f "$journald"
-        [[ $had_storage == yes ]] || rm -rf /var/log/journal
+        rm -rf /var/log/journal
         systemctl restart systemd-journald
     fi
     exit "$rc"
@@ -104,7 +102,17 @@ while IFS= read -r recipe; do
 done <recipes.txt
 
 echo "-- keeping logs on disk"
-echo "info /var/log/journal existed before: $had_storage"
+# The test container comes with this directory, and journald stores logs on disk
+# whenever it exists. Remove it first, or the setting would prove nothing.
+if mountpoint -q /var/log/journal; then umount --lazy /var/log/journal; fi
+rm -rf /var/log/journal
+systemctl restart systemd-journald
+journalctl --flush
+marker="lost-$RANDOM-$RANDOM"
+logger -t journald-test "$marker"
+wait_for "by default a new entry is stored" found "MESSAGE=$marker"
+[[ ! -e /var/log/journal ]] || fail "by default logs should stay in memory"
+echo "ok   by default it is in memory only"
 install -D -m 0644 journald-persistent.conf "$journald"
 systemctl restart systemd-journald
 journalctl --flush
