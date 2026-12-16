@@ -95,3 +95,18 @@ The reviewer found nothing deprecated.
 **Also:** a Claude Code safety check blocked one command because it ended with a forced delete. The same facts were gathered without writing any files.
 
 **CI:** all three live tests passed on the first run, but the static job failed because Docker Hub refused the base image download with `too many requests`. Claude compared the images on Docker Hub and Quay: the three test images are identical, and the base image has the same contents with slightly different metadata. The maintainer chose to switch to Quay, which needs no login.
+
+## 2026-12-16: Chapter 5, hardening
+
+**Asked for:** the fifth chapter, with the `systemd-analyze security` score before and after each step.
+
+**Planned:** a score only counts which options are set. Claude therefore added a probe that runs inside the sandbox at every step, where each step has one action that must work before it and fail from then on.
+
+**What the AI got wrong,** found by a separate review agent before the first push:
+
+- The drop-in for EL9 was stored where the unit checker does not look, so a misspelled directive in it passed every check. It has moved, and the score script now rejects unknown directives too.
+- The chapter credited step 3 with stopping the service from gaining privileges. `DynamicUser=yes` in step 1 already does most of that.
+- There was no warning that `PrivateUsers=yes` breaks services that need a capability, such as a web server on port 80.
+- Smaller fixes: a step title that promised too much, two statements that were too absolute, and incomplete advice on writable directories.
+
+The reviewer found nothing deprecated.
