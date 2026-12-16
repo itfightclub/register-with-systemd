@@ -39,4 +39,5 @@ Do not start the next chapter before this one is done.
 - Public distributions only. No employer code, internal hostnames, configs or names anywhere, including fixtures.
 - Explain directives in your own words and link to the man pages. Do not copy blocks of documentation.
 - Ask before adding a dependency.
+- Never put a credential in the repo, a command line or a log, and never read or print the `gh` login. It lives in the home volume, outside the repo.
 - Never push, tag or publish without explicit approval.

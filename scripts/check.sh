@@ -18,6 +18,7 @@ mapfile -t scripts < <(
     } | sort -u)
 run "shellcheck (${#scripts[@]} files)" shellcheck "${scripts[@]}"
 run "actionlint" actionlint .github/workflows/*.yml
+run "no GitHub tokens in the repo" scripts/check-no-tokens.sh
 run "verify-units self-test" scripts/test-verify-units.sh
 
 shopt -s nullglob

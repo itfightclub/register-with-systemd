@@ -7,13 +7,30 @@
       "Bash(scripts/verify-units.sh examples/*)",
       "Bash(git status)",
       "Bash(git diff)",
-      "Bash(git diff --staged)"
+      "Bash(git diff --staged)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)"
     ],
     "ask": [
       "Bash(git push *)",
       "Bash(git push)",
       "Bash(git tag *)",
-      "Bash(gh *)"
+      "Bash(gh api *)",
+      "Bash(gh auth *)",
+      "Bash(gh pr *)",
+      "Bash(gh release *)",
+      "Bash(gh repo *)",
+      "Bash(gh run cancel *)",
+      "Bash(gh run delete *)",
+      "Bash(gh run rerun *)",
+      "Bash(gh secret *)",
+      "Bash(gh workflow *)"
+    ],
+    "deny": [
+      "Bash(gh auth token)",
+      "Bash(gh auth token *)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.git-credentials)"
     ]
   },
   "hooks": {
