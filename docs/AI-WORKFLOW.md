@@ -112,3 +112,18 @@ The reviewer found nothing deprecated.
 The reviewer found nothing deprecated.
 
 **CI:** passed on the first run, and supplied the EL8 and EL10 scores. They held a surprise that is now in the chapter: EL8 gets a better final score than EL9 with less protection, because its systemd does not know the options it lacks.
+
+## 2026-12-16: Chapter 6, logging with journald
+
+**Asked for:** the sixth chapter, with structured fields and `journalctl` recipes.
+
+**Planned:** every recipe is kept in a file that the live test runs, and the test also checks that each one appears in the chapter. The example is a drop-in on top of chapter 5, so it tests logging inside the sandbox as well.
+
+**What the AI got wrong:**
+
+- The unit checker silently skipped drop-ins whose service is in another example. Claude noticed this while planning the chapter, and fixed it with tests first.
+- Chapter 1 said that EL8 and EL9 lose logs at reboot. Red Hat's packaging shows that EL10 does too.
+- Found by a separate review agent before the first push: the agent's last message could be lost on stop, because systemd also signals the helper that sends it. The reviewer reproduced this in about 1 percent of simulated stops. `KillMode=mixed` fixes it, and the chapter now teaches it.
+- The reviewer also corrected the rate limit, which grows with free disk space, and an incomplete warning about line breaks in messages.
+
+The reviewer found nothing deprecated.
