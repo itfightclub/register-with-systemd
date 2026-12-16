@@ -14,11 +14,11 @@ ARG USER_GID=$USER_UID
 
 # ------------------------------------------------------------
 # Install any & all packages in one action
-# EPEL is needed for ShellCheck only.
+# EPEL is needed for gh and ShellCheck only.
 # ------------------------------------------------------------
 RUN dnf -y install epel-release \
     && dnf -y install --setopt=install_weak_deps=False \
-        bash ca-certificates curl-minimal git less man-db nano \
+        bash ca-certificates curl-minimal gh git less man-db nano \
         procps-ng python3-pip rpm-build rpmlint shadow-utils ShellCheck \
         sudo systemd systemd-rpm-macros tar tree util-linux \
     && dnf clean all
@@ -26,6 +26,7 @@ RUN dnf -y install epel-release \
 # Reasoning:
     # bash = interactive dev work and the example agent
     # ca-certificates, curl-minimal = downloads over HTTPS (curl-minimal is the EL9 image default)
+    # gh = reads CI results and logs; log in by hand, never in this file
     # git = version control inside the container
     # less = interactive dev work
     # man-db = manual pages
