@@ -14,5 +14,5 @@ Input: the chapter number and topic, for example `03 timers`. Read that chapter'
 5. **Run `scripts/check.sh`** and show the output.
 6. **Write `docs/NN-name.md`** from `templates/chapter.md`. Unit snippets must match the files in `examples/`.
 7. **Commit** in small conventional commits, then ask before pushing. Only CI can start the units.
-8. **After CI passes, run a separate review** with `/code-review` or a subagent. Ask it to check correctness, deprecated directives, behaviour on EL8, and whether the test could pass when the feature is broken. Fix what it finds.
+8. **Before the first push, run a separate review** with the `chapter-reviewer` agent. Name the chapter and anything unusual about it. Fix what it finds.
 9. **Add an entry to `docs/AI-WORKFLOW.md`**, including mistakes and who or what caught them.

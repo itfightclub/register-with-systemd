@@ -129,3 +129,11 @@ The reviewer found nothing deprecated.
 The reviewer found nothing deprecated.
 
 **CI:** passed on the first run, but reading the logs showed that one test proved nothing. The containers already had `/var/log/journal`, and journald stores logs on disk whenever that directory exists, so the storage test would have passed without our setting. Neither Claude nor the reviewer had caught this before the push. The test now removes the directory and checks that logs stay in memory before it adds the setting.
+
+## 2026-12-16: Cheaper reviews and shorter sessions
+
+**Asked for:** lower usage. Subagents were 28 percent of it, and all six chapter reviews had run on the most expensive model in use, because nothing told them otherwise.
+
+**Changed:** reviews now have their own agent file with a fixed checklist and a cheaper model, starting with chapter 7. `CLAUDE.md` now tells Claude to suggest `/clear` between chapters, because one long session had cost far more re-reading than all the reviews.
+
+**Not known yet:** whether the cheaper model finds as much. If chapter 7's review looks thin, it goes back.
