@@ -1,0 +1,37 @@
+#!/bin/bash
+# heartbeat-healthz: answer one HTTP request, then exit.
+# The connection is standard input and output. systemd does the listening.
+#
+# GET or HEAD /healthz answers 200 if heartbeat-agent.service is active, 503 if not.
+set -u
+
+service=heartbeat-agent.service
+
+respond() { # STATUS BODY
+    printf 'HTTP/1.1 %s\r\nContent-Type: text/plain\r\nContent-Length: %d\r\nConnection: close\r\n' \
+        "$1" $((${#2} + 1))
+    [[ $1 != 405* ]] || printf 'Allow: GET, HEAD\r\n'
+    printf '\r\n'
+    # HEAD asks for the headers only.
+    [[ $method == HEAD ]] || printf '%s\n' "$2"
+    exit 0
+}
+
+# Limit both the time and the size of every read: the client is not trusted.
+IFS=' ' read -r -t 5 -n 4096 method path _ || exit 0
+
+# Read the headers up to the blank line. Closing a connection with unread
+# data can make the client lose the answer.
+while IFS= read -r -t 5 -n 4096 line; do
+    [[ -n ${line%$'\r'} ]] || break
+done
+
+[[ $path == /healthz ]] || respond "404 Not Found" "not found"
+[[ $method == GET || $method == HEAD ]] || respond "405 Method Not Allowed" "method not allowed"
+
+# If systemctl itself fails, the answer is 503 too, and its error is in the journal.
+if systemctl is-active --quiet "$service"; then
+    respond "200 OK" "ok"
+else
+    respond "503 Service Unavailable" "$service is not active"
+fi
