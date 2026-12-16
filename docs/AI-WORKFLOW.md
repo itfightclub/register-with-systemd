@@ -137,3 +137,21 @@ The reviewer found nothing deprecated.
 **Changed:** reviews now have their own agent file with a fixed checklist and a cheaper model, starting with chapter 7. `CLAUDE.md` now tells Claude to suggest `/clear` between chapters, because one long session had cost far more re-reading than all the reviews.
 
 **Not known yet:** whether the cheaper model finds as much. If chapter 7's review looks thin, it goes back.
+
+## 2026-12-16: Chapter 7, RPM packaging
+
+**Asked for:** the seventh and last chapter.
+
+**Planned:** the test upgrades to a made-up next version in which the program, the unit and the default settings have all changed, so it can tell whether a restart picked up each of them. Claude read the macros and triggers in the real EL8 and EL10 packages first, because EL8 restarts services in a different way.
+
+**What the AI got wrong:**
+
+- The first made-up version had a broken unit, because `sed` read `[Service]` as a pattern. Claude saw this when it printed the contents of the built package.
+- Claude committed three scripts without their executable bit, and noticed before the push.
+- Found by a separate review agent before the first push: the test would have passed without `%systemd_post`. It only checked that the service is disabled after installing, which is the default anyway. It now also installs the package with a preset that enables the service.
+- The reviewer also suspected that the packaging job could pass with its only test skipped. A skip there is now a failure.
+- Smaller fixes: an ambiguous sentence about `%systemd_postun`, and leftover packages when an output directory is reused.
+
+The reviewer found nothing deprecated.
+
+**The cheaper reviewer:** this was its first chapter. It found the most important gap in the test, so it stays for now.
