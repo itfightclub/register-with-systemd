@@ -59,3 +59,19 @@ The reviewer found nothing deprecated in the unit.
 - Smaller fixes: a journal check that could fail on a slow machine, two inaccurate descriptions of log output, and install steps that left an older copy of the service running.
 
 The reviewer found nothing deprecated.
+
+## 2026-12-16: Chapter 3, timers instead of cron
+
+**Asked for:** the third chapter.
+
+**Planned:** the test never starts the job itself, so every run it counts must come from the timer. Claude expected EL8 to refuse `Restart=` in one-shot services, as upstream 239 does, but checked Red Hat's source first and found that support had been backported. The rule from chapter 1 paid off.
+
+**What the AI got wrong,** found by a separate review agent before the first push:
+
+- A race in the stuck-job test would have made a healthy run fail now and then. The reviewer estimated 2 to 6 percent of runs.
+- The chapter advised `Restart=` without a start limit, right after recommending `OnFailure=` alerts. Endless retries would have kept those alerts from ever firing.
+- It said that systemd does not start a second copy of a running job, but not that the waiting run starts as soon as the first one ends.
+- The check of the shipped schedule accepted an empty value and several wrong schedules.
+- Smaller fixes: the removal steps would have broken example 1 or 2, and `list-timers` was described inaccurately.
+
+The reviewer found nothing deprecated.

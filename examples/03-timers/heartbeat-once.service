@@ -1,0 +1,8 @@
+[Unit]
+Description=Heartbeat agent, one run
+Documentation=https://github.com/itfightclub/register-with-systemd
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/heartbeat-agent --once
+TimeoutStartSec=5min
