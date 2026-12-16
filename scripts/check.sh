@@ -25,6 +25,7 @@ shopt -s nullglob
 examples=(examples/*/)
 if ((${#examples[@]})); then
     run "systemd-analyze verify" scripts/verify-units.sh "${examples[@]}"
+    run "security score of the hardened unit" examples/05-hardening/scores.sh 1.0
 else
     echo "== systemd-analyze verify: no examples yet"
 fi
