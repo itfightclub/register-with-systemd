@@ -2,8 +2,10 @@
 # Base image - AlmaLinux 9, the middle of the three releases
 # this guide supports (8, 9 and 10). EL8's systemd-analyze lacks
 # the strict and offline checks used here; CI covers 8 and 10.
+# From Quay, because Docker Hub's limit on anonymous downloads
+# blocked CI.
 # ------------------------------------------------------------
-FROM docker.io/library/almalinux:9
+FROM quay.io/almalinuxorg/almalinux:9
 
 # ------------------------------------------------------------
 # Args/Variables

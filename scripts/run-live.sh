@@ -31,7 +31,7 @@ trap finish EXIT
 # Privileged, because systemd needs mounts and namespaces to apply sandboxing.
 # Use only on a throwaway machine such as a CI runner.
 sudo podman run -d --name "$name" --privileged --systemd=always \
-    -v "$PWD:/repo:ro" "docker.io/almalinux/$release-init"
+    -v "$PWD:/repo:ro" "quay.io/almalinuxorg/$release-init"
 
 # "degraded" is normal in a container: some hardware-related units cannot start.
 state=unknown

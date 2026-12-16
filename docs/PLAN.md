@@ -122,7 +122,7 @@ GitHub does not host AlmaLinux runners. Its Ubuntu machine is used only to start
 | Job | Container | Does |
 |---|---|---|
 | `static` | The dev container image (AlmaLinux 9), built from this repo | `scripts/check.sh` |
-| `live` | `almalinux/8-init`, `9-init`, `10-init` | Boots systemd, verifies the units with that release, then runs each example's `test.sh`; prints status and journal on failure |
+| `live` | `quay.io/almalinuxorg/8-init`, `9-init`, `10-init` | Boots systemd, verifies the units with that release, then runs each example's `test.sh`; prints status and journal on failure |
 | `rpm` | Built in `almalinux:8`, `9`, `10`; installed in the matching init container | Builds, checks the scriptlets, then tests install, upgrade and removal |
 
 The workflow gets read-only permissions, and third-party actions are pinned to a commit. Hardening scores for all three releases go into the job summary.
