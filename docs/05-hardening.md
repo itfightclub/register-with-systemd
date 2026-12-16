@@ -73,16 +73,20 @@ This lists every protection systemd knows about, whether the service uses it, an
 
 | Step | EL8 | EL9 | EL10 |
 |---|---|---|---|
-| 0. Before: chapter 2 | TBD | 9.6 | TBD |
-| 1. Do not run as root | TBD | 8.4 | TBD |
-| 2. Hide or write-protect files | TBD | 7.7 | TBD |
-| 3. Give up special privileges for good | TBD | 5.4 | TBD |
-| 4. Keep away from the kernel | TBD | 3.9 | TBD |
-| 5. No network | TBD | 2.7 | TBD |
-| 6. Allow only ordinary system calls | TBD | 1.0 | TBD |
-| 7. Protections that need EL9 or later | | 0.5 | TBD |
+| 0. Before: chapter 2 | 9.6 | 9.6 | 9.4 |
+| 1. Do not run as root | 8.1 | 8.4 | 8.2 |
+| 2. Hide or write-protect files | 7.3 | 7.7 | 7.5 |
+| 3. Give up special privileges for good | 5.0 | 5.4 | 5.3 |
+| 4. Keep away from the kernel | 3.3 | 3.9 | 3.7 |
+| 5. No network | 2.1 | 2.7 | 2.6 |
+| 6. Allow only ordinary system calls | 0.4 | 1.0 | 0.8 |
+| 7. Protections that need EL9 or later | not available | 0.5 | 0.4 |
 
-**The score counts which options are set. It does not say whether a service is secure.** It knows nothing about bugs in your program or what data it handles, and different releases count differently. Use it to find options you missed, not as a goal. A web server that opens its own port cannot reach 0.5, because it needs the network, and that is fine.
+**The score counts which options are set. It does not say whether a service is secure.** It knows nothing about bugs in your program or what data it handles.
+
+The table shows this well. EL8 ends with a better score than EL9, although it has **less** protection: its systemd has never heard of the options in step 7, so it does not count them as missing. Compare scores only on the same release.
+
+Use the score to find options you missed, not as a goal. A web server that opens its own port cannot reach 0.5, because it needs the network, and that is fine.
 
 ## What each step does
 
