@@ -85,7 +85,7 @@ Every chapter has the same shape: the problem, the unit, how to run it, why each
 | 2 | Restart policy, dependencies, environment files | It restarts after `SIGKILL`; the start limit stops a crash loop; a setting in the environment file takes effect; `Requires=` and `Wants=` differ when a dependency fails |
 | 3 | Timers instead of cron | The timer itself triggers the service, and the journal shows the run. Starting the service by hand does not count |
 | 4 | Socket activation | Nothing is running, a request to the socket starts the handler, and `/healthz` returns 200 |
-| 5 | Hardening | The service still works after every step, the score falls to an agreed limit, and a blocked action really is blocked |
+| 5 | Hardening | The fully hardened service still works, every step lowers the score to an agreed limit, and each step blocks an action that worked before it |
 | 6 | Logging with journald | `journalctl` finds entries by custom field, and the documented recipes return results |
 | 7 | RPM packaging | Install, upgrade and removal each leave the service in the expected state |
 

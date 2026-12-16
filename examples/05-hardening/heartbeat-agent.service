@@ -1,0 +1,50 @@
+[Unit]
+Description=Heartbeat agent
+Documentation=https://github.com/itfightclub/register-with-systemd
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+EnvironmentFile=-/etc/sysconfig/heartbeat-agent
+ExecStart=/usr/local/libexec/heartbeat-agent
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=78
+
+# Step 1: do not run as root
+DynamicUser=yes
+
+# Step 2: hide or write-protect files
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+UMask=0077
+
+# Step 3: give up special privileges for good
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+
+# Step 4: keep away from the kernel
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateUsers=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+# Step 5: no network
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+
+# Step 6: allow only ordinary system calls
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
