@@ -19,7 +19,7 @@ The dev container cannot start units: systemd is not PID 1 and there is no podma
 - Never trust a plain `systemd-analyze verify`: it exits 0 on a misspelled directive. Use `scripts/verify-units.sh`.
 - Install units with `install -m 0644`. The working tree may show every file as 0777.
 - Git ignores mode changes here, so mark new scripts with `git add --chmod=+x FILE`.
-- Each chapter is `docs/NN-name.md` plus `examples/NN-name/` with its units, `README.md` and `test.sh`. Use the `add-chapter` skill.
+- Each chapter is `docs/NN-name.md` plus `examples/NN-name/` with its units, `README.md` and `test.sh`. Use the `add-chapter` skill. Shared test helpers live in `scripts/live-lib.sh`.
 - Commits are small and use conventional-commit messages. One branch and pull request per chapter.
 
 ## Definition of done for a chapter

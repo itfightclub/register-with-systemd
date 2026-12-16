@@ -16,7 +16,7 @@ mapfile -t scripts < <(
     { find . -path ./.git -prune -o -type f -name '*.sh' -print
       find . -path ./.git -prune -o -type f -exec grep -lIm1 -E '^#!.*\b(ba)?sh\b' {} +
     } | sort -u)
-run "shellcheck (${#scripts[@]} files)" shellcheck "${scripts[@]}"
+run "shellcheck (${#scripts[@]} files)" shellcheck -x -P SCRIPTDIR "${scripts[@]}"
 run "actionlint" actionlint .github/workflows/*.yml
 run "no GitHub tokens in the repo" scripts/check-no-tokens.sh
 run "verify-units self-test" scripts/test-verify-units.sh
