@@ -46,4 +46,6 @@ if [[ $state != running && $state != degraded ]]; then
     exit 1
 fi
 
-sudo podman exec -e ALLOW_LIVE_TESTS=yes "$name" /repo/scripts/live-tests.sh
+# Also copy the hardening scores, the only tables in the output, to the job summary.
+sudo podman exec -e ALLOW_LIVE_TESTS=yes "$name" /repo/scripts/live-tests.sh |
+    tee >(grep '^|' >>"${GITHUB_STEP_SUMMARY:-/dev/null}")
