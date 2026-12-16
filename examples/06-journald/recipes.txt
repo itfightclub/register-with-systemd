@@ -1,0 +1,12 @@
+journalctl -u heartbeat-agent.service --since "10 minutes ago"
+journalctl -u heartbeat-agent.service -b
+journalctl -t heartbeat-agent -n 20
+journalctl -p warning -b
+journalctl -t heartbeat-agent -g "heartbeat 2"
+journalctl HEARTBEAT_EVENT=start
+journalctl HEARTBEAT_EVENT=start HEARTBEAT_EVENT=stop
+journalctl HEARTBEAT_EVENT=beat HEARTBEAT_COUNT=2
+journalctl -F HEARTBEAT_EVENT
+journalctl -t heartbeat-agent -n 1 -o verbose
+journalctl -t heartbeat-agent -n 1 -o json --output-fields=MESSAGE,HEARTBEAT_COUNT
+journalctl --disk-usage

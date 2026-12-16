@@ -32,6 +32,8 @@ The dev container cannot start units: systemd is not PID 1 and there is no podma
 
 Do not start the next chapter before this one is done.
 
+Once a chapter is merged, suggest that the user runs `/clear` before starting the next one. A long session re-reads its whole history on every step. First make sure that anything the next chapter needs is in the repo.
+
 ## Guardrails
 
 - Say a unit "works" only after it has been started. A unit that only passed static checks is "verified".

@@ -112,3 +112,28 @@ The reviewer found nothing deprecated.
 The reviewer found nothing deprecated.
 
 **CI:** passed on the first run, and supplied the EL8 and EL10 scores. They held a surprise that is now in the chapter: EL8 gets a better final score than EL9 with less protection, because its systemd does not know the options it lacks.
+
+## 2026-12-16: Chapter 6, logging with journald
+
+**Asked for:** the sixth chapter, with structured fields and `journalctl` recipes.
+
+**Planned:** every recipe is kept in a file that the live test runs, and the test also checks that each one appears in the chapter. The example is a drop-in on top of chapter 5, so it tests logging inside the sandbox as well.
+
+**What the AI got wrong:**
+
+- The unit checker silently skipped drop-ins whose service is in another example. Claude noticed this while planning the chapter, and fixed it with tests first.
+- Chapter 1 said that EL8 and EL9 lose logs at reboot. Red Hat's packaging shows that EL10 does too.
+- Found by a separate review agent before the first push: the agent's last message could be lost on stop, because systemd also signals the helper that sends it. The reviewer reproduced this in about 1 percent of simulated stops. `KillMode=mixed` fixes it, and the chapter now teaches it.
+- The reviewer also corrected the rate limit, which grows with free disk space, and an incomplete warning about line breaks in messages.
+
+The reviewer found nothing deprecated.
+
+**CI:** passed on the first run, but reading the logs showed that one test proved nothing. The containers already had `/var/log/journal`, and journald stores logs on disk whenever that directory exists, so the storage test would have passed without our setting. Neither Claude nor the reviewer had caught this before the push. The test now removes the directory and checks that logs stay in memory before it adds the setting.
+
+## 2026-12-16: Cheaper reviews and shorter sessions
+
+**Asked for:** lower usage. Subagents were 28 percent of it, and all six chapter reviews had run on the most expensive model in use, because nothing told them otherwise.
+
+**Changed:** reviews now have their own agent file with a fixed checklist and a cheaper model, starting with chapter 7. `CLAUDE.md` now tells Claude to suggest `/clear` between chapters, because one long session had cost far more re-reading than all the reviews.
+
+**Not known yet:** whether the cheaper model finds as much. If chapter 7's review looks thin, it goes back.

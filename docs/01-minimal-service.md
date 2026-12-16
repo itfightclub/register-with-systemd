@@ -67,7 +67,7 @@ The example's [README](../examples/01-minimal-service/README.md) has the command
 What is missing matters too:
 
 - **No `Type=`.** The default here is `simple`: the process systemd starts is the service. Your program should stay in the foreground. Do not add `&` or turn it into a daemon.
-- **No log file.** Standard output and standard error go to the journal by default. On EL8 and EL9 the journal itself is normally kept in memory and lost at reboot, unless `/var/log/journal` exists. Chapter 6 covers keeping it.
+- **No log file.** Standard output and standard error go to the journal by default. The journal itself is normally kept in memory and lost at reboot, unless `/var/log/journal` exists. [Chapter 6](06-journald.md) covers keeping it.
 - **No PID file or stop script.** systemd tracks every process the service starts, and stops them all itself.
 
 ## Stopping cleanly

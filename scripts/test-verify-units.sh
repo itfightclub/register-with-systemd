@@ -37,6 +37,10 @@ unit bad-value demo.service "${service}ProtectSystem=banana"
 unit missing-program demo.service '[Service]\nExecStart=/opt/nope/missing'
 unit bad-dropin demo.service "$service"
 unit bad-dropin demo.service.d/10-typo.conf '[Service]\nNoNewPrivilege=yes'
+unit 01-parent shared.service "$service"
+unit 02-child shared.service.d/10-good.conf '[Service]\nNoNewPrivileges=yes'
+unit 03-bad-child shared.service.d/10-typo.conf '[Service]\nNoNewPrivilege=yes'
+unit 00-orphan shared.service.d/10-good.conf '[Service]\nNoNewPrivileges=yes'
 unit future-dropin demo.service "$service"
 unit future-dropin demo.service.d/10-new-el99.conf '[Service]\nNotInventedYet=yes'
 
@@ -44,10 +48,12 @@ modes=(host)
 if systemd-analyze --help | grep -q -- --recursive-errors; then modes+=(root); fi
 for mode in "${modes[@]}"; do
     export VERIFY_UNITS_MODE=$mode
-    for case in good agent template future-dropin; do expect pass "$case"; done
+    for case in good agent template future-dropin 02-child; do expect pass "$case"; done
     expect fail misspelled Retsart
     expect fail bad-value banana
     expect fail missing-program /opt/nope/missing
     expect fail bad-dropin NoNewPrivilege
+    expect fail 03-bad-child NoNewPrivilege
+    expect fail 00-orphan 'no unit found'
 done
 exit "$failed"

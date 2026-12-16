@@ -1,14 +1,32 @@
 #!/bin/bash
 # heartbeat-agent: a tiny long-running program to practise systemd with.
 # It writes to standard output and leaves logging to whatever started it.
+# With HEARTBEAT_LOG=journal it sends structured entries to journald instead.
 #
 # Usage: heartbeat-agent          run until stopped
 #        heartbeat-agent --once   log one heartbeat and exit
 set -u
 
+case ${HEARTBEAT_LOG:=stdout} in
+    stdout | journal) ;;
+    *) echo "HEARTBEAT_LOG must be stdout or journal, got '$HEARTBEAT_LOG'" >&2; exit 78 ;;
+esac
+
+# Field values must not contain a line break: each line is a field of its own.
+log() { # EVENT MESSAGE [FIELD=VALUE...]
+    local event=$1 message=$2
+    shift 2
+    if [[ $HEARTBEAT_LOG == stdout ]]; then
+        echo "$message"
+        return
+    fi
+    printf '%s\n' "MESSAGE=$message" PRIORITY=6 SYSLOG_IDENTIFIER=heartbeat-agent \
+        "HEARTBEAT_EVENT=$event" "$@" | logger --journald
+}
+
 case ${1:-} in
     "") ;;
-    --once) echo "heartbeat"; exit 0 ;;
+    --once) log once "heartbeat"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 64 ;;
 esac
 
@@ -21,17 +39,17 @@ if [[ ! $interval =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 stop() {
-    echo "stopping"
+    log stop "stopping"
     [[ -z $sleep_pid ]] || kill "$sleep_pid" 2>/dev/null
     exit 0
 }
 trap stop TERM INT
 
-echo "starting, one heartbeat every ${interval}s"
+log start "starting, one heartbeat every ${interval}s" "HEARTBEAT_INTERVAL=$interval"
 count=0
 while true; do
     count=$((count + 1))
-    echo "heartbeat $count"
+    log beat "heartbeat $count" "HEARTBEAT_COUNT=$count"
     # Bash runs a trap only between commands. Waiting on a background sleep
     # lets the signal interrupt straight away.
     sleep "$interval" &
