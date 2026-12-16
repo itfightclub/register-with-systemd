@@ -1,0 +1,7 @@
+[Unit]
+Description=Demo app that requires the database
+Requires=demo-database.service
+After=demo-database.service
+
+[Service]
+ExecStart=/usr/bin/sleep infinity

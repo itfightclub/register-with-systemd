@@ -1,0 +1,15 @@
+[Unit]
+Description=Heartbeat agent
+Documentation=https://github.com/itfightclub/register-with-systemd
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+EnvironmentFile=-/etc/sysconfig/heartbeat-agent
+ExecStart=/usr/local/libexec/heartbeat-agent
+Restart=on-failure
+RestartSec=2
+RestartPreventExitStatus=78
+
+[Install]
+WantedBy=multi-user.target

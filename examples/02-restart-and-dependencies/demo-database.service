@@ -1,0 +1,6 @@
+[Unit]
+Description=Demo database that always fails after two seconds
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sh -c 'sleep 2; exit 1'
