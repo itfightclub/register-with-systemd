@@ -21,11 +21,30 @@ run "actionlint" actionlint .github/workflows/*.yml
 run "no GitHub tokens in the repo" scripts/check-no-tokens.sh
 run "verify-units self-test" scripts/test-verify-units.sh
 
+# Chapter 7 packages the unit of chapter 5. Only the program's path may differ.
+# shellcheck disable=SC2317 # called through run
+same_unit() {
+    diff <(sed 's|/usr/local/libexec/|/usr/libexec/|' examples/05-hardening/heartbeat-agent.service) \
+        examples/07-rpm-packaging/heartbeat-agent.service
+}
+# rpmlint exits 0 on warnings, which is what we want: only errors fail.
+# shellcheck disable=SC2317 # called through run
+check_package() {
+    local out rc=0
+    out=$(mktemp -d)
+    { examples/07-rpm-packaging/build-test-packages.sh "$out" &&
+        rpmlint examples/07-rpm-packaging/heartbeat-agent.spec "$out"/v1/*.rpm; } || rc=1
+    rm -rf "$out"
+    return "$rc"
+}
+
 shopt -s nullglob
 examples=(examples/*/)
 if ((${#examples[@]})); then
     run "systemd-analyze verify" scripts/verify-units.sh "${examples[@]}"
     run "security score of the hardened unit" examples/05-hardening/scores.sh 1.0
+    run "packaged unit matches chapter 5" same_unit
+    run "build the RPM and lint it" check_package
 else
     echo "== systemd-analyze verify: no examples yet"
 fi

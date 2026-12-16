@@ -42,3 +42,18 @@ jobs:
           persist-credentials: false
       - name: Boot systemd and run the tests
         run: scripts/run-live.sh ${{ matrix.release }}
+
+  rpm:
+    name: RPM package (AlmaLinux ${{ matrix.release }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the package, then test install, upgrade and removal
+        run: scripts/run-live.sh ${{ matrix.release }} rpm
