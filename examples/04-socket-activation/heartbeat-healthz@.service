@@ -1,0 +1,11 @@
+[Unit]
+Description=Answer one health check request
+Documentation=https://github.com/itfightclub/register-with-systemd
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/local/libexec/heartbeat-healthz
+StandardInput=socket
+StandardError=journal
+DynamicUser=yes
+RuntimeMaxSec=10

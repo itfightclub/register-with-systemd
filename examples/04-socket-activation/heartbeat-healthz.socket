@@ -1,0 +1,11 @@
+[Unit]
+Description=Health check port for the heartbeat agent
+Documentation=https://github.com/itfightclub/register-with-systemd
+
+[Socket]
+ListenStream=127.0.0.1:8080
+Accept=yes
+MaxConnections=20
+
+[Install]
+WantedBy=sockets.target
