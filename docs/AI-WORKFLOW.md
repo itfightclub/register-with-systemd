@@ -154,4 +154,6 @@ The reviewer found nothing deprecated.
 
 The reviewer found nothing deprecated.
 
-**The cheaper reviewer:** this was its first chapter. It found the most important gap in the test, so it stays for now.
+**CI:** the first run failed on all three releases, and the test was right. The chapter said that a package does not need `systemctl daemon-reload`, because systemd's package takes care of it. Claude had believed the comments in that package, and the reviewer had confirmed the claim from the same source. In reality, EL8 restarted the service with the old unit, and EL9 and EL10 did not forget a removed unit. Claude reproduced both by installing the packages into scratch directories with a stand-in `systemctl` that logs its calls. There, the distribution's own `cronie` package was not followed by a reload on removal either. One line in `%postun` fixes both.
+
+**The cheaper reviewer:** this was its first chapter. It found an important gap in the test, but also confirmed a claim that was wrong. So had Claude, on the more expensive model. Only running the package settled it.

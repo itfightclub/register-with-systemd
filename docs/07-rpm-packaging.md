@@ -63,6 +63,9 @@ install -D -m 0644 %{SOURCE3} %{buildroot}%{_unitdir}/heartbeat-agent.service.d/
 %systemd_preun heartbeat-agent.service
 
 %postun
+# EL8 would restart the service before it reads the new unit, and EL9 and EL10
+# would remember a removed unit.
+systemctl daemon-reload >/dev/null 2>&1 || :
 %systemd_postun_with_restart heartbeat-agent.service
 
 %files
@@ -107,7 +110,7 @@ A scriptlet is a piece of shell that RPM runs while it installs or removes a pac
 - **The policy is called a preset.** On EL, presets leave a service disabled unless it is on a list. Even an enabled service is not started on install. To have your own machines enable it, put `enable heartbeat-agent.service` in `/etc/systemd/system-preset/50-heartbeat.preset` before you install the package. ([systemd.preset](https://www.freedesktop.org/software/systemd/man/latest/systemd.preset.html))
 - **Upgrades respect your choices.** An enabled service stays enabled, and a stopped one stays stopped.
 - **`%systemd_postun` without `_with_restart` does nothing at all.** With the plain macro, the old program keeps running after an upgrade until someone restarts it. Use it only if a restart would do harm, and then tell your users to restart the service themselves.
-- **You do not need `systemctl daemon-reload`.** systemd's own package runs it whenever a package changes unit files.
+- **`systemctl daemon-reload` in `%postun` closes two gaps.** systemd's own package also reloads when unit files change, but not always at the right time. On EL8 it reloads only after the restart, so an upgrade would start your new program with the old unit. On EL9 and EL10 it does not reload after a removal, so systemd would remember the deleted unit until the next reload. The `|| :` at the end keeps a failure here from disturbing the upgrade, for example in a container image where systemd is not running.
 
 On an upgrade, `%postun` comes from the **old** package. If you fix a mistake there, the fix works from the upgrade after next.
 
@@ -134,7 +137,7 @@ There is no line that creates a user, because `DynamicUser=yes` makes one while 
 
 ## Differences between EL 8, 9 and 10
 
-EL8 restarts the service in the middle of the transaction. EL9 and EL10 only mark it, and systemd's package restarts all marked services at the end. The result is the same.
+EL8 restarts the service in the middle of the transaction. EL9 and EL10 only mark it, and systemd's package restarts all marked services at the end. With the extra `daemon-reload`, the result is the same.
 
 ## What was tested
 
@@ -144,7 +147,7 @@ CI builds the package on AlmaLinux 8, 9 and 10, installs it in a clean container
 - the extra hardening is there on EL9 and EL10 only
 - an upgrade restarts a running service, with the new program, the new unit and the old settings
 - changing the version leaves a stopped service stopped, and an enabled one enabled
-- removal stops the service and deletes everything except the changed settings
+- removal stops the service, makes systemd forget it, and deletes everything except the changed settings
 
 Not tested: SELinux and signing. These packages are not signed. If you share yours through a repository, sign them.
 
