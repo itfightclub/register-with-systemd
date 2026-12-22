@@ -1,0 +1,16 @@
+[Unit]
+Description=fake-edr demo security agent
+Documentation=file:/usr/share/doc/fake-edr/VENDOR.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+ExecStart=/opt/fake-edr/bin/fake-edr run
+Restart=on-failure
+RestartSec=5s
+# A broken configuration will not fix itself: do not restart on exit code 78.
+RestartPreventExitStatus=78
+
+[Install]
+WantedBy=multi-user.target
