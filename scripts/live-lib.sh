@@ -77,9 +77,17 @@ journal_has() { # PID FIELD=VALUE...
     [[ -n $(journalctl --no-pager -q -o cat "_PID=$pid" "$@") ]]
 }
 
-# The journal's position now, to look only at what is written after it.
+# The journal's position now (the newest entry's cursor), to look only at what
+# is written after it. Not "journalctl -n 0 --show-cursor": systemd 239 and
+# 252 print no cursor when they show no entry, which CI found.
 journal_cursor() {
-    journalctl --no-pager -n 0 --show-cursor | sed -n 's/^-- cursor: //p'
+    local cursor
+    cursor=$(journalctl --no-pager -q -n 1 -o export | sed -n 's/^__CURSOR=//p')
+    if [[ -z $cursor ]]; then
+        echo "journal_cursor: the journal gave no cursor" >&2
+        return 1
+    fi
+    printf '%s\n' "$cursor"
 }
 
 # fake-edr-register's events (FAKE_EDR_REGISTER_EVENT values), one per line,
@@ -91,6 +99,7 @@ register_events_since_reboot() {
     register_events_since "$(cat "$reboot_cursor_file")"
 }
 register_events_since() { # CURSOR
+    [[ -n $1 ]] || { echo "register_events_since: no cursor" >&2; return 1; }
     journalctl --no-pager -q --after-cursor "$1" SYSLOG_IDENTIFIER=fake-edr-register -o json |
         jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
 }
