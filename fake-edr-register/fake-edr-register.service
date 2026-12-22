@@ -1,0 +1,24 @@
+[Unit]
+Description=Register the fake-edr agent (once per machine)
+Documentation=file:/usr/share/doc/fake-edr-register/README.md
+Wants=network-online.target
+After=network-online.target
+Before=fake-edr.service
+
+[Service]
+Type=oneshot
+# Stays "active" after a successful run, so fake-edr.service's Requires= is
+# satisfied without running the registration again.
+RemainAfterExit=yes
+ExecStart=/usr/libexec/fake-edr-register/fake-edr-register
+# Above the script's own retries (about 90 seconds).
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+# The vendor's state and our marker. "-" tolerates a missing directory.
+ReadWritePaths=-/var/lib/fake-edr -/var/lib/fake-edr-register
+
+[Install]
+WantedBy=multi-user.target

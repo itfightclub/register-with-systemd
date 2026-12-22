@@ -1,0 +1,111 @@
+#!/bin/bash
+# fake-edr-register: register the fake-edr agent once per machine.
+#
+# Run by fake-edr-register.service before fake-edr.service starts. Safe to
+# run again: a marker records the registration and the machine it was made
+# on. A marker from another machine (a cloned image) triggers a fresh
+# registration with --force. The token is never printed or logged.
+#
+# Usage: fake-edr-register [--force]
+# Exit codes: those of `fake-edrctl management token set`; 0 when already
+# registered; 64 usage; 77 not root; 78 token file missing, empty or unsafe.
+# Written for Bash 4.4 (EL8).
+set -euo pipefail
+
+# FAKE_EDR_REGISTER_ROOT moves every path below for the script's own tests.
+readonly root=${FAKE_EDR_REGISTER_ROOT:-}
+readonly marker_dir=$root/var/lib/fake-edr-register
+readonly marker=$marker_dir/registered
+readonly token_file=$root/etc/fake-edr-register/token
+readonly machine_id_file=$root/etc/machine-id
+readonly ctl=fake-edrctl # /usr/bin/fake-edrctl, from the vendor package
+readonly delays=(2 4 8 16 30 30) # seconds between attempts, about 90 in all
+
+# One journal entry with structured fields. Outside a systemd unit, also
+# print it, so a person running the script sees what happened.
+log() { # PRIORITY EVENT MESSAGE [FIELD=VALUE...]
+    local priority=$1 event=$2 message=$3 sent=yes
+    shift 3
+    {
+        printf 'MESSAGE=%s\nPRIORITY=%s\nSYSLOG_IDENTIFIER=fake-edr-register\nFAKE_EDR_REGISTER_EVENT=%s\n' \
+            "$message" "$priority" "$event"
+        if (($#)); then printf '%s\n' "$@"; fi
+    } | logger --journald 2>/dev/null || sent=no
+    if [[ $sent == no || -z ${INVOCATION_ID:-} ]]; then
+        printf 'fake-edr-register: %s\n' "$message" >&2
+    fi
+}
+die() { # EXIT-CODE EVENT MESSAGE
+    log 3 "$2" "$3" "FAKE_EDR_REGISTER_EXIT=$1"
+    exit "$1"
+}
+# Output of fake-edrctl on one line, safe for a journal field.
+one_line() { tr '\n' ' ' <<<"$1" | sed 's/ *$//'; }
+
+force=false
+if (($# == 1)) && [[ $1 == --force ]]; then
+    force=true
+elif (($# != 0)); then
+    echo "usage: ${0##*/} [--force]" >&2
+    exit 64
+fi
+((EUID == 0)) || die 77 not_root "must be run as root"
+
+machine_id=$(cat "$machine_id_file" 2>/dev/null || true)
+[[ $machine_id =~ ^[0-9a-f]{32}$ ]] || machine_id=
+
+if [[ -f $marker && $force == false ]]; then
+    marker_machine=$(sed -n 's/^machine_id=//p' "$marker")
+    if [[ -n $machine_id && $marker_machine == "$machine_id" ]]; then
+        log 6 already_registered "already registered on this machine; nothing to do" \
+            "FAKE_EDR_REGISTER_AGENT_ID=$(sed -n 's/^agent_id=//p' "$marker")"
+        exit 0
+    fi
+    log 4 clone_detected "the marker was written on another machine (a cloned image?); registering again with --force" \
+        "FAKE_EDR_REGISTER_MARKER_MACHINE_ID=$marker_machine"
+    force=true
+fi
+
+# The token. For this demo it is a plain file, root:root 0600. In production,
+# fetch it from a secrets manager instead, for example:
+# TOKEN="$(vault kv get -field=token secret/fake-edr)"
+# TOKEN="$(aws secretsmanager get-secret-value --secret-id fake-edr-token --query SecretString --output text)"
+[[ -f $token_file ]] || die 78 token_missing "$token_file does not exist"
+[[ $(stat -c '%U:%G %a' "$token_file") == "root:root 600" ]] ||
+    die 78 token_unsafe "$token_file must be owned by root:root with mode 0600"
+TOKEN=$(grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$token_file" | head -n 1 | tr -d '[:space:]' || true)
+[[ -n $TOKEN ]] || die 78 token_missing "$token_file holds no token"
+
+args=(management token set "$TOKEN")
+if [[ $force == true ]]; then args+=(--force); fi
+attempt=1
+while :; do
+    rc=0
+    out=$("$ctl" "${args[@]}" 2>&1) || rc=$?
+    case $rc in
+        0) break ;;
+        2 | 3 | 77 | 78)
+            # Retrying cannot help: usage, rejected token, permissions, configuration.
+            die "$rc" rejected "registration failed (exit $rc): $(one_line "$out")" ;;
+    esac
+    if ((attempt > ${#delays[@]})); then
+        die "$rc" gave_up "registration failed after $attempt attempts (exit $rc): $(one_line "$out")"
+    fi
+    delay=${delays[attempt - 1]}
+    log 4 retry "attempt $attempt failed (exit $rc), retrying in ${delay}s: $(one_line "$out")" \
+        "FAKE_EDR_REGISTER_ATTEMPT=$attempt" "FAKE_EDR_REGISTER_EXIT=$rc" "FAKE_EDR_REGISTER_DELAY=$delay"
+    sleep "$delay"
+    attempt=$((attempt + 1))
+done
+unset TOKEN args
+
+agent_id=$(sed -n 's/.*agent_id=\([0-9a-f-]*\).*/\1/p' <<<"$out" | head -n 1)
+[[ -n $agent_id ]] || die 1 unexpected_output "fake-edrctl reported success without an agent_id: $(one_line "$out")"
+tmp=$(mktemp "$marker_dir/.registered.XXXXXX")
+printf 'machine_id=%s\nagent_id=%s\nregistered_at=%s\n' "$machine_id" "$agent_id" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >"$tmp"
+chmod 0600 "$tmp"
+mv -f "$tmp" "$marker"
+
+log 6 registered "registered: agent_id=$agent_id (after $attempt attempt(s))" \
+    "FAKE_EDR_REGISTER_AGENT_ID=$agent_id" "FAKE_EDR_REGISTER_ATTEMPT=$attempt" \
+    "FAKE_EDR_REGISTER_FORCED=$force"

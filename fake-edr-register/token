@@ -1,0 +1,5 @@
+# Demo registration token for fake-edr. Obviously fake: base64 of
+# "fake-registration-abc123". A token shipped inside an RPM can be read by
+# anyone who can download the package; fetch a real one from a secrets
+# manager at first boot instead (see fake-edr-register).
+ZmFrZS1yZWdpc3RyYXRpb24tYWJjMTIz
