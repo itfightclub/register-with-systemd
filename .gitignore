@@ -32,3 +32,16 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Build output: binaries, RPMs and the local dnf repository
+/dist/
+/build/
+/rpmbuild/
+*.rpm
+
+# Signing keys are throwaway and generated in CI; never commit any
+.gnupg/
+gnupg-*/
+*.gpg
+*.asc
+*.key

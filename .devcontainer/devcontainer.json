@@ -1,0 +1,42 @@
+{
+  "name": "register-with-systemd",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  "remoteUser": "rws",
+  "workspaceFolder": "/workspace",
+
+  // --------------------------------------------------------
+  // Attach a **named** volume that will always have the same
+  // identifier.  Users do not need to manage volumes manually;
+  // Docker/Podman creates it on first run and re-uses it thereafter.
+  // Same name and user as before, so the gh login carries over.
+  // --------------------------------------------------------
+  "runArgs": [
+    "-v", "register-with-systemd_home:/home/rws"
+  ],
+
+  // --------------------------------------------------------
+  // Bind-mount the repository itself as the workspace.
+  // This gives the container a live view of the source code.
+  // --------------------------------------------------------
+  "mounts": [
+    "source=${localWorkspaceFolder},target=/workspace,type=bind,consistency=cached"
+  ],
+
+  // --------------------------------------------------------
+  // Editor extensions for this repo's file types:
+  // Go, shell scripts, systemd unit files and spelling.
+  // --------------------------------------------------------
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "golang.Go",
+        "timonwong.shellcheck",
+        "hangxingliu.vscode-systemd-support",
+        "streetsidesoftware.code-spell-checker"
+      ]
+    }
+  }
+}

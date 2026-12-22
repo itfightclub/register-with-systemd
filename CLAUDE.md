@@ -1,0 +1,33 @@
+# register-with-systemd
+
+Shows how to register a third-party agent that ships as a vendor-signed RPM with its own systemd unit, without editing the vendor's package. Read `docs/PLAN.md` for the layout, design, test plan and decisions.
+
+- `fake-edr/` stands in for the vendor's package: the `fake-edr` RPM, the daemon and `fake-edrctl`.
+- `fake-edr-register/` is the deliverable: the `fake-edr-register` RPM, its oneshot service, the drop-in and the registration script.
+- The repo and the local dnf repository are both called `register-with-systemd`.
+
+## The boundary
+
+`fake-edr/` is treated as code we received from a vendor. Nothing in it may refer to `fake-edr-register`, and nothing in `fake-edr-register/` may change a file that the `fake-edr` package owns. Every link between the two, including `Requires=`, `After=`, enabling units and overrides, lives in `fake-edr-register/`, under `/etc`. `rpm -V fake-edr` must stay clean.
+
+## Conventions
+
+- Supported: AlmaLinux 8, 9 and 10. EL8 is the floor: systemd 239, Bash 4.4, rpm 4.14. No Bash 5 features such as `EPOCHSECONDS` in anything that runs on the target.
+- Check the real EL package, not the upstream version number: Red Hat backports features (for example `Type=exec` on EL8).
+- Go code in `fake-edr/` uses the standard library only and builds static (`CGO_ENABLED=0`).
+- Never trust a plain `systemd-analyze verify`: it exits 0 on a misspelled directive.
+- Install units with `install -m 0644`. The working tree is a Windows mount where every file may show as 0777.
+- Git ignores mode changes here, so mark new scripts with `git add --chmod=+x FILE`.
+- Text files are stored with LF endings (`.gitattributes`); do not reintroduce CRLF.
+- Packages that ship or remove units or drop-ins run `systemctl daemon-reload` in `%post` and `%postun`.
+- Commits follow Conventional Commits 1.0.0 (https://www.conventionalcommits.org/en/v1.0.0/): `type(optional scope): description`, then a body and footers. Keep them small; one branch and pull request per milestone.
+
+## Guardrails
+
+- **Never name or allude to any real EDR, security or monitoring agent, or its vendor**, anywhere in the repo: code, comments, configs, fixtures, docs, commit messages and pull requests. Do not describe anything here as being like, modelled on or compatible with a real product. Describe behaviour in generic terms ("a typical vendor agent"). This rule is deliberately generic. Do not add a list of names to enforce it, because such a list would break the rule itself.
+- No employer code, internal hostnames, configs or names anywhere, including fixtures.
+- Say a unit "works" only after it has been started. A unit that only passed static checks is "verified". Report a test that cannot run as skipped, never as passed.
+- Ask before adding a dependency.
+- Never put a real credential in the repo, a command line or a log, and never read or print the `gh` login. The demo token is deliberately fake. No program may log it.
+- Signing keys are throwaway, generated in CI, and never committed.
+- Never push, tag or publish without explicit approval.
