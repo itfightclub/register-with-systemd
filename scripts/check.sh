@@ -17,10 +17,12 @@ skip() { echo "== $1: skipped, $2"; }
 # shellcheck disable=SC2317 # called from functions run through run
 g() { git -c safe.directory='*' "$@"; }
 
-# Shell scripts are found by name or by their first line.
+# Shell scripts are found by name or by a shell #! on their first line only,
+# so a #! inside a document or an RPM scriptlet does not count.
 mapfile -t scripts < <(
     { find . -path ./.git -prune -o -type f -name '*.sh' -print
-      find . -path ./.git -prune -o -type f -exec grep -lIm1 -E '^#!.*\b(ba)?sh\b' {} +
+      find . -path ./.git -prune -o -type f -exec \
+          awk 'FNR == 1 { if (/^#!.*[\/ ](ba)?sh([ \t]|$)/) print FILENAME; nextfile }' {} +
     } | sed 's|^\./||' | sort -u)
 
 # The working tree is a Windows mount, so modes and line endings need checking.
@@ -63,14 +65,8 @@ run "no secrets in the repo" scripts/check-no-secrets.sh
 run "secrets check self-test" scripts/test-check-no-secrets.sh
 run "verify-units self-test" scripts/test-verify-units.sh
 
-mapfile -t unit_dirs < <(find . -path ./.git -prune -o -type f -regextype posix-extended \
-    -regex '.*\.(service|socket|timer|target|path|mount|slice)|.*\.d/.*\.conf' -print |
-    sed -E 's|/[^/]+\.d/[^/]+$||; s|/[^/]+$||' | sort -u)
-if ((${#unit_dirs[@]})); then
-    run "systemd units, strict" scripts/verify-units.sh "${unit_dirs[@]}"
-else
-    skip "systemd units, strict" "no units yet"
-fi
+# verify-units.sh finds the directories itself; its self-test covers that.
+run "systemd units, strict" scripts/verify-units.sh --all
 
 if [[ -f fake-edr/go.mod ]]; then
     run "Go: gofmt, go vet, go test, golangci-lint" go_checks
