@@ -87,6 +87,8 @@ run "secrets check self-test" scripts/test-check-no-secrets.sh
 run "verify-units self-test" scripts/test-verify-units.sh
 if sudo -n true 2>/dev/null; then
     run "fake-edr-register script tests" scripts/test-fake-edr-register.sh
+elif [[ ${REQUIRE_SCRIPT_TESTS:-} == yes ]]; then # set in CI, so they never go missing there
+    run "fake-edr-register script tests" sh -c 'echo "no password-less sudo, but REQUIRE_SCRIPT_TESTS=yes" >&2; exit 1'
 else
     skip "fake-edr-register script tests" "they need password-less sudo"
 fi

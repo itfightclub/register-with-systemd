@@ -1,6 +1,6 @@
 # Plan: register-with-systemd
 
-Status: **draft, waiting for approval** (last revised 2026-12-22). No code has been written yet.
+Status: **approved**; milestones 1–3 are done and milestone 4 is under review (last revised 2026-12-22). Progress is in the milestone table below.
 
 ## Goal
 
@@ -198,6 +198,8 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 
 ### Golden image
 
+- **Caveat for milestone 5:** `%post` decides "systemd is running" from `/run/systemd/system`. With `dnf --installroot` on a host where systemd runs, that finds the host's systemd: the enable and start calls go to the host and fail quietly, and the image gets no enabled units. Podman builds and chroots without systemd are fine. `docs/GOLDEN-IMAGE.md` must say so, or `%post` must check the root it installs into.
+
 - **Build time.** Installing during an image build only enables units, so there is no marker, no `registration.json` and no `agent_id`.
 - **First boot.** `fake-edr.service` pulls in the oneshot, which registers first.
 - **`docs/GOLDEN-IMAGE.md`** lists the checks and cleanup:
@@ -254,7 +256,7 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 | 7 | Upgrades | Both packages `-1` → `-2`: same `agent_id`, no new registration; an admin-disabled agent stays disabled |
 | 8 | Vendor package untouched | `rpm -V fake-edr` empty; `rpm -K` valid with our key id; drop-in owned by fake-edr-register |
 | 9 | Removal | Agent still active with the same PID and still registered; our unit, drop-in and marker gone; `DropInPaths` empty |
-| 10 | Token never logged | The token appears in no journal entry, `/status` output or test log (it may appear in `ps`) |
+| 10 | Token never logged | The token appears in no journal entry (`journalctl -o export`), no file under `/var/log` or `/run/log`, and not in `/status` (it may appear in `ps`) |
 | 11 | Golden image | `podman build` from `N-init` installing from the repo: no marker, no `registration.json`, empty machine-id; two containers from it get **different** `agent_id`s at first boot. A second image with stale state and a cleared machine-id is detected and re-registered |
 | 12 | Force | `fake-edr-register --force` gives a new `agent_id` and updates the marker |
 | 14 | Vendor upgrade and removal | The vendor package's own scriptlets on each release: upgrading a running, enabled agent keeps it enabled and restarts it with the new version (new PID, journal shows release 2); removal stops and disables it and systemd forgets the unit. Runs last |
