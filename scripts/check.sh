@@ -85,12 +85,12 @@ run "scripts are executable in git" scripts_executable
 run "no secrets in the repo" scripts/check-no-secrets.sh
 run "secrets check self-test" scripts/test-check-no-secrets.sh
 run "verify-units self-test" scripts/test-verify-units.sh
-if sudo -n true 2>/dev/null; then
+if ((EUID == 0)) || sudo -n true 2>/dev/null; then
     run "fake-edr-register script tests" scripts/test-fake-edr-register.sh
 elif [[ ${REQUIRE_SCRIPT_TESTS:-} == yes ]]; then # set in CI, so they never go missing there
-    run "fake-edr-register script tests" sh -c 'echo "no password-less sudo, but REQUIRE_SCRIPT_TESTS=yes" >&2; exit 1'
+    run "fake-edr-register script tests" sh -c 'echo "not root and no password-less sudo, but REQUIRE_SCRIPT_TESTS=yes" >&2; exit 1'
 else
-    skip "fake-edr-register script tests" "they need password-less sudo"
+    skip "fake-edr-register script tests" "they need root or password-less sudo"
 fi
 
 # verify-units.sh finds the directories itself; its self-test covers that.

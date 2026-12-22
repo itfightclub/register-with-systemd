@@ -4,8 +4,9 @@
 # that the token is never printed. It runs a copy of the script whose paths
 # point into a temporary root, with stubs for fake-edrctl and sleep.
 #
-# Needs passwordless sudo, because the script must run as root and insists
-# the token file is owned by root. Without it the test reports itself skipped.
+# Runs as root, or as a user with password-less sudo: the script must run as
+# root and insists the token file is owned by root. Without either, the test
+# reports itself skipped. CI runs it as root.
 #
 # Each check's condition is a single-quoted string, evaluated after its run;
 # the helpers it calls (marker, count, lines) are used only inside them.
@@ -17,13 +18,14 @@ token=ZmFrZS1yZWdpc3RyYXRpb24tYWJjMTIz
 this_machine=0123456789abcdef0123456789abcdef
 other_machine=fedcba9876543210fedcba9876543210
 
-if ! sudo -n true 2>/dev/null; then
-    echo "SKIPPED: needs passwordless sudo to run the script as root"
+as_root() { if ((EUID == 0)); then "$@"; else sudo -n "$@"; fi; }
+if ((EUID != 0)) && ! sudo -n true 2>/dev/null; then
+    echo "SKIPPED: needs root or password-less sudo to run the script as root"
     exit 0
 fi
 
 tmp=$(mktemp -d)
-trap 'sudo rm -rf "$tmp"' EXIT
+trap 'as_root rm -rf "$tmp"' EXIT
 failed=0
 
 # The copy under test: only the four path lines differ from the shipped script.
@@ -61,20 +63,20 @@ printf '#!/bin/bash\nprintf "%%s\\n" "$1" >>"%s/sleeps"\n' "$tmp" >"$tmp/bin/sle
 chmod 0755 "$tmp/bin/fake-edrctl" "$tmp/bin/sleep"
 
 fresh() { # [TOKEN-FILE-CONTENT] [MODE]
-    sudo rm -rf "$tmp/root" "$tmp/calls" "$tmp/sleeps"
-    sudo mkdir -p "$tmp/root/etc/fake-edr-register" "$tmp/root/var/lib/fake-edr-register"
-    printf '%s\n' "$this_machine" | sudo tee "$tmp/root/etc/machine-id" >/dev/null
+    as_root rm -rf "$tmp/root" "$tmp/calls" "$tmp/sleeps"
+    as_root mkdir -p "$tmp/root/etc/fake-edr-register" "$tmp/root/var/lib/fake-edr-register"
+    printf '%s\n' "$this_machine" | as_root tee "$tmp/root/etc/machine-id" >/dev/null
     printf '%s\n' "${1-# a comment
-$token}" | sudo tee "$tmp/root/etc/fake-edr-register/token" >/dev/null
-    sudo chmod "${2:-0600}" "$tmp/root/etc/fake-edr-register/token"
+$token}" | as_root tee "$tmp/root/etc/fake-edr-register/token" >/dev/null
+    as_root chmod "${2:-0600}" "$tmp/root/etc/fake-edr-register/token"
     : >"$tmp/codes"
 }
 codes() { printf '%s\n' "$*" >"$tmp/codes"; }
 run() { # ARGS...   sets $rc and $output
     rc=0
-    output=$(sudo env PATH="$tmp/bin:/usr/bin:/bin" "$script" "$@" 2>&1) || rc=$?
+    output=$(as_root env PATH="$tmp/bin:/usr/bin:/bin" "$script" "$@" 2>&1) || rc=$?
 }
-marker() { sudo cat "$tmp/root/var/lib/fake-edr-register/registered" 2>/dev/null || true; }
+marker() { as_root cat "$tmp/root/var/lib/fake-edr-register/registered" 2>/dev/null || true; }
 count() { if [[ -f $tmp/$1 ]]; then wc -l <"$tmp/$1"; else echo 0; fi; }
 lines() { if [[ -f $tmp/$1 ]]; then tr '\n' ' ' <"$tmp/$1" | sed 's/ $//'; fi; }
 
@@ -101,7 +103,7 @@ run
 check "a second run on the same machine does nothing" \
     '[[ $rc == 0 && $(count calls) == 1 && $output == *"already registered"* ]]'
 
-sudo sed -i "s/^machine_id=.*/machine_id=$other_machine/" "$tmp/root/var/lib/fake-edr-register/registered"
+as_root sed -i "s/^machine_id=.*/machine_id=$other_machine/" "$tmp/root/var/lib/fake-edr-register/registered"
 run
 check "a marker from another machine re-registers with --force" \
     '[[ $rc == 0 && $(lines calls) == "no-force --force" && $(marker) == *"machine_id=$this_machine"* && $output == *"cloned image"* ]]'
@@ -153,12 +155,12 @@ run
 check "a token file readable by others fails with 78" '[[ $rc == 78 && $(count calls) == 0 && $output == *"0600"* ]]'
 
 fresh
-sudo rm "$tmp/root/etc/fake-edr-register/token"
+as_root rm "$tmp/root/etc/fake-edr-register/token"
 run
 check "a missing token file fails with 78" '[[ $rc == 78 && $(count calls) == 0 ]]'
 
 fresh
-printf '\n' | sudo tee "$tmp/root/etc/machine-id" >/dev/null
+printf '\n' | as_root tee "$tmp/root/etc/machine-id" >/dev/null
 run
 check "an empty machine ID fails with 78, before fake-edrctl" \
     '[[ $rc == 78 && $(count calls) == 0 && -z $(marker) ]]'
@@ -167,8 +169,14 @@ fresh
 run --bogus
 check "an unknown option fails with 64" '[[ $rc == 64 && $(count calls) == 0 ]]'
 
+# As an ordinary user: the test's own, or nobody when the test runs as root.
+not_root=()
+if ((EUID == 0)); then
+    chmod 0755 "$tmp" # mktemp -d made it 0700; nobody must reach the copy
+    not_root=(setpriv --reuid=65534 --regid=65534 --clear-groups)
+fi
 rc=0
-output=$(env PATH="$tmp/bin:/usr/bin:/bin" "$script" 2>&1) || rc=$?
+output=$("${not_root[@]}" env PATH="$tmp/bin:/usr/bin:/bin" "$script" 2>&1) || rc=$?
 check "not root fails with 77" '[[ $rc == 77 ]]'
 
 exit "$failed"

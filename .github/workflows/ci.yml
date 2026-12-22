@@ -26,8 +26,10 @@ jobs:
       - name: Build the dev container image
         run: podman build -t dev -f .devcontainer/Dockerfile .
       - name: Run all static checks in it
-        # The checkout is read-only. Build and lint caches go to /tmp.
-        run: podman run --rm -e REQUIRE_SCRIPT_TESTS=yes -e GOCACHE=/tmp/go-cache -e GOLANGCI_LINT_CACHE=/tmp/lint-cache -v "$PWD:/workspace:ro" dev scripts/check.sh
+        # The checkout is read-only. Build and lint caches go to /tmp. As root,
+        # because the script tests need root and sudo does not work in this
+        # rootless container (the first CI run of milestone 4 showed it).
+        run: podman run --rm --user 0 -e REQUIRE_SCRIPT_TESTS=yes -e GOCACHE=/tmp/go-cache -e GOLANGCI_LINT_CACHE=/tmp/lint-cache -v "$PWD:/workspace:ro" dev scripts/check.sh
 
   live:
     name: Live tests (AlmaLinux ${{ matrix.release }})
