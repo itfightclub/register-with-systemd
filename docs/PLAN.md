@@ -43,16 +43,18 @@ fake-edr-register/
   fake-edr-register.service    Type=oneshot, RemainAfterExit=yes
   fake-edr.service.d/10-fake-edr-register.conf   Requires= + After=
   token                        /etc/fake-edr-register/token, obviously fake
-  fake-edr-register.spec
+  fake-edr-register.spec  fake-edr-register.rpmlintrc  README.md
 scripts/
-  build-rpms.sh                go build (CGO_ENABLED=0) + rpmbuild both specs
+  build-rpms.sh                vendor|register|all: go build (CGO_ENABLED=0) + rpmbuild
   sign-and-publish.sh          throwaway GPG key, rpmsign, createrepo_c, signed repomd.xml
   check.sh                     every static check (local and CI)
   check-no-secrets.sh          GitHub tokens + PGP private key blocks
   verify-units.sh              strict unit check (adapted from archive)
   test-verify-units.sh         its self-test (adapted from archive)
-  run-live.sh live-lib.sh live-tests.sh   boot N-init containers and run tests/live/
-tests/live/                    one script per scenario, run inside the booted container
+  test-fake-edr-register.sh    the registration script's logic, with a stub fake-edrctl
+  run-live.sh live-lib.sh live-tests.sh   run each suite in tests/live/ in a fresh container
+tests/live/SUITE/              one script per scenario, run inside the container: vendor,
+                               register-stopped, register-running, bad-token, no-systemd
 tests/fixtures/register-with-systemd.repo   test-only dnf repo file, repo id [register-with-systemd] (not shipped)
 docs/
   PLAN.md  AI-WORKFLOW.md  GOLDEN-IMAGE.md
@@ -148,7 +150,7 @@ tamper_protection = false
 |---|---|---|
 | systemd running | `/run/systemd/system` exists | `daemon-reload`; enable `fake-edr-register.service` and `fake-edr.service` if they are not enabled yet; **start `fake-edr-register.service` only**, which runs the register command now. The agent is not started or restarted. It starts at the next boot or when an admin starts it. If it is already running, it reports `registered:true` at its next tick |
 | systemd installed but not running: image build, chroot | `systemctl` exists, no `/run/systemd/system` | Enable both (works offline). Print "systemd is not running: registration will happen at first boot". Never registers, so golden images stay clean |
-| no systemd at all | no `systemctl` | Nothing: no enabling, no registering, no starting. One line says systemd was not found |
+| no systemd at all | no `systemctl` | Nothing: no enabling, no registering, no starting. One line says systemd was not found. Kept for `rpm --nodeps`; dnf cannot get here, because fake-edr requires systemd |
 
 Starting the oneshot does not start the agent, because the `Requires=` points from the agent to the oneshot, not the other way round.
 
@@ -168,6 +170,7 @@ Starting the oneshot does not start the agent, because the `Requires=` points fr
 - `Type=oneshot`, `RemainAfterExit=yes`.
 - `After=network-online.target`, `Wants=network-online.target`, `Before=fake-edr.service`.
 - `TimeoutStartSec=5min`, `[Install] WantedBy=multi-user.target`.
+- Sandboxed: `NoNewPrivileges`, `PrivateTmp`, `ProtectHome`, `ProtectSystem=strict` with `ReadWritePaths=` only for `/var/lib/fake-edr` and `/var/lib/fake-edr-register`.
 
 **Drop-in** `/etc/systemd/system/fake-edr.service.d/10-fake-edr-register.conf`: `Requires=fake-edr-register.service` and `After=fake-edr-register.service`.
 
@@ -221,14 +224,18 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 - check-no-secrets.
 - The boundary check.
 
-**Build** (in an `almalinux:9` container on the runner):
-- Go build, then rpmbuild for both specs plus a `+1` release of each.
+**Build** (throwaway containers on the runner):
+- fake-edr once, in `almalinux:9`: Go build, then rpmbuild, releases 1 and 2.
+- fake-edr-register in `almalinux:N`, the release under test, so its systemd macros match; releases 1 and 2.
+- Signing and the repositories in `almalinux:9`.
 - Throwaway RSA-4096 key in a temporary `GNUPGHOME`, then `rpmsign`.
 - `createrepo_c`, with `repomd.xml` signed too.
 - xz payload, so EL8's rpm 4.14 can read it.
 - Only the public key leaves the build container.
 
 **Live tests**, in `quay.io/almalinuxorg/{8,9,10}-init`, privileged, runner only:
+- Each suite (a folder of `tests/live/`) gets a fresh container: boot, its `NN-*.sh`, reboot, its `NN-*.after-reboot.sh`. Suites need different starting points (agent stopped or running, a wrong token, no systemd), and a fresh container keeps them from depending on each other.
+- The `no-systemd` suite runs in plain `almalinux:N` (`sleep infinity`), with no reboot.
 - The repo is mounted read-only.
 - `tests/fixtures/register-with-systemd.repo` defines repo id `register-with-systemd` with `gpgcheck=1` and `repo_gpgcheck=1`.
 - Everything is installed with `dnf install`.
@@ -236,14 +243,14 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 | # | Scenario | Pass means |
 |---|---|---|
 | 0 | Signature check is real | Repositories with an unsigned and a tampered fake-edr RPM are each **refused**; the good repository installs |
-| 0b | Dependencies | `dnf install fake-edr-register` alone pulls in fake-edr; `dnf remove fake-edr` also removes fake-edr-register |
+| 0b | Dependencies | `dnf install fake-edr-register` alone pulls in fake-edr, and `rpm -q --whatrequires fake-edr` lists fake-edr-register |
 | 1 | fake-edr alone | After install and after a reboot: **not enabled, not active**. `systemctl start fake-edr` → `/status` `registered:false`, `systemd.booted:true`, `systemd.managed:true`, `unit:"fake-edr.service"`; journal has `FAKE_EDR_REGISTERED=false` from that PID. `fake-edr run` started by hand → `managed:false` with its error |
 | 2a | Install fake-edr-register, agent stopped | Both units enabled; registration done at once (marker, `registration.json`); agent **still inactive**. After reboot: agent active, `registered:true` |
 | 2b | Install fake-edr-register, agent running | Agent keeps its main PID (not restarted); `/status` flips to `registered:true` within one tick; journal shows false, then true from the same PID |
 | 3 | Reboot | After `podman restart`: registered; the oneshot finished before the agent started |
-| 4 | Bad token | Oneshot failed with exit 3, **no retries**; agent failed with result `dependency`; `/status` unreachable; fixing the token + start recovers |
+| 4 | Bad token | A wrong token in place before install (rpm writes `token.rpmnew`): oneshot failed with exit 3, **no retries**, no marker; `systemctl start fake-edr` fails on the dependency; `/status` unreachable; fixing the token + start recovers, and the registration holds after a reboot |
 | 5 | Retry/backoff | Lock held for 5 s: retries with growing delays, then success |
-| 6 | Re-run | Restart of the oneshot and a second boot: "already registered"; `agent_id` unchanged; `token set` not called |
+| 6 | Re-run | The script run again, and every later boot: only "already registered" in the journal; `agent_id` unchanged; agent PID unchanged. (Not a restart of the oneshot: through `Requires=`, that restarts the agent too) |
 | 7 | Upgrades | Both packages `-1` → `-2`: same `agent_id`, no new registration; an admin-disabled agent stays disabled |
 | 8 | Vendor package untouched | `rpm -V fake-edr` empty; `rpm -K` valid with our key id; drop-in owned by fake-edr-register |
 | 9 | Removal | Agent still active with the same PID and still registered; our unit, drop-in and marker gone; `DropInPaths` empty |
@@ -251,7 +258,7 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 | 11 | Golden image | `podman build` from `N-init` installing from the repo: no marker, no `registration.json`, empty machine-id; two containers from it get **different** `agent_id`s at first boot. A second image with stale state and a cleared machine-id is detected and re-registered |
 | 12 | Force | `fake-edr-register --force` gives a new `agent_id` and updates the marker |
 | 14 | Vendor upgrade and removal | The vendor package's own scriptlets on each release: upgrading a running, enabled agent keeps it enabled and restarts it with the new version (new PID, journal shows release 2); removal stops and disables it and systemd forgets the unit. Runs last |
-| 13 | No systemd | In a plain `almalinux:N` container (not `-init`): installing both packages enables, registers and starts nothing (no symlinks in `/etc/systemd/system/*.wants`, no marker, no `registration.json`); `fake-edr run` started by hand serves `/status` with `systemd.booted:false` and `error:"not running on a systemd system"`; `fake-edrctl control start` exits 69 |
+| 13 | No systemd | In a plain `almalinux:N` container (not `-init`): installing fake-edr-register enables both units (symlinks in `multi-user.target.wants`), prints "registration will happen at first boot", and registers and starts nothing (no marker, no `registration.json`); `fake-edr run` started by hand serves `/status` with `systemd.booted:false` and `error:"not running on a systemd system"`; `fake-edrctl control start` exits 69 |
 
 Each scenario must fail if the feature is broken. Skips are reported as skipped. SELinux is not tested.
 
@@ -269,7 +276,7 @@ The `protect-main` ruleset exists with no required checks. Each check is added a
 | 1 | **Repo hygiene** | LF line endings (`.gitattributes`), `.gitignore`, the cleaned-up dev container, this plan, `CLAUDE.md` | Done (PR #1) |
 | 2 | **AI workflow and checks** | `CLAUDE.md` commands, `.claude/settings.json` with the edit hook (gofmt/go vet, shellcheck, strict unit check, actionlint, rpmlint), the reviewer agent, the `finish-milestone` skill, the first `docs/AI-WORKFLOW.md` entries, `verify-units.sh` + self-test, `check-no-secrets.sh` + self-test, `check.sh`, the CI job `Static checks (AlmaLinux 9)` | Done (PR #2) |
 | 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1, 8 and 14 | Done (PR #3) |
-| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM; scenarios 0b, 2a–7, 9, 10, 12 and 13 | In progress |
+| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM, the script's own tests, live-test suites; scenarios 0b, 2a–7, 9, 10, 12 and 13 | In progress |
 | 5 | **Golden image** | Scenario 11 + `docs/GOLDEN-IMAGE.md` | |
 | 6 | **README and final review** | The full README (vendor-package explanation, warning about tokens baked into RPMs) and a whole-repo review | |
 
