@@ -3,6 +3,9 @@
 # Releases 1 and 2 of each package are built, so tests can upgrade.
 #
 # Usage: build-rpms.sh OUTDIR
+# The binaries carry no git information (-buildvcs=false): CI's checkout may
+# belong to another user, where git refuses to run, and builds should not
+# depend on it anyway.
 # Needs: golang, rpm-build, systemd-rpm-macros (run-live.sh installs them in
 # a throwaway AlmaLinux 9 container).
 set -euo pipefail
@@ -24,7 +27,7 @@ for release in 1 2; do
     src=$work/src-$release
     mkdir -p "$src"
     for cmd in fake-edr fake-edrctl; do
-        (cd "$repo/fake-edr" && CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath \
+        (cd "$repo/fake-edr" && CGO_ENABLED=0 GOTOOLCHAIN=local go build -trimpath -buildvcs=false \
             -ldflags "-s -w -X main.version=$version-$release" -o "$src/$cmd" "./cmd/$cmd")
         # One build must run on EL8, 9 and 10: refuse a dynamically linked binary.
         if ldd "$src/$cmd" >/dev/null 2>&1; then
