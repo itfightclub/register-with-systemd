@@ -2,7 +2,9 @@
 # Check systemd unit files strictly: any warning about our units is a failure.
 # A plain `systemd-analyze verify` exits 0 on a misspelled directive.
 #
-# Usage: verify-units.sh PATH...   (unit files, drop-ins or directories)
+# Usage: verify-units.sh PATH...      (unit files, drop-ins or directories)
+#        verify-units.sh --all [ROOT]  (every directory under ROOT, default the
+#                                       repo, that holds units or drop-ins)
 #
 # A unit is checked together with everything else in its directory, because
 # a drop-in needs its parent unit and a Requires= needs its target. When a
@@ -16,6 +18,22 @@ set -euo pipefail
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 search_root=${UNIT_SEARCH_ROOT:-$repo}
 unit_glob='.*\.(service|socket|timer|target|path|mount|slice)'
+unit_names=(-name '*.service' -o -name '*.socket' -o -name '*.timer' -o -name '*.target'
+    -o -name '*.path' -o -name '*.mount' -o -name '*.slice')
+# Never search git's data or build output: copies there are not sources.
+prune=(-path '*/.git' -o -path '*/dist' -o -path '*/build' -o -path '*/rpmbuild')
+
+# Directories under ROOT that hold units, or drop-in directories (*.d/*.conf).
+# A drop-in belongs to the directory that holds its *.d directory.
+unit_dirs() { # ROOT
+    local file dir
+    while IFS= read -r -d '' file; do
+        dir=$(dirname "$file")
+        [[ $dir == *.d && $file == *.conf ]] && dir=$(dirname "$dir")
+        printf '%s\n' "$dir"
+    done < <(find "$1" \( "${prune[@]}" \) -prune -o -type f \
+        \( "${unit_names[@]}" -o -path '*.d/*.conf' \) -print0) | sort -u
+}
 
 # Programs this repo builds or ships. Units may name them before they are installed.
 repo_programs() {
@@ -27,9 +45,18 @@ repo_programs() {
     [[ ! -d $repo/fake-edr-register ]] || find "$repo/fake-edr-register" -maxdepth 1 -type f ! -name '*.*' -printf '%f\n'
 }
 
-if (($# == 0)); then
-    echo "usage: ${0##*/} PATH..." >&2
+if (($# == 0)) || [[ $1 == --all && $# -gt 2 ]]; then
+    echo "usage: ${0##*/} PATH... | --all [ROOT]" >&2
     exit 64
+fi
+if [[ $1 == --all ]]; then
+    root=${2:-$repo}
+    mapfile -t found_dirs < <(unit_dirs "$root")
+    if ((${#found_dirs[@]} == 0)); then
+        echo "no units under ${root}"
+        exit 0
+    fi
+    set -- "${found_dirs[@]}"
 fi
 
 # systemd-analyze on EL8 (239) has neither --root nor --recursive-errors.
@@ -86,7 +113,7 @@ stage_parents() { # SOURCE DEST
     while IFS= read -r dropins; do
         unit=$(basename "$dropins" .d)
         [[ ! -e $2/$unit ]] || continue
-        mapfile -t found < <(find "$search_root" -path "$search_root/.git" -prune -o \
+        mapfile -t found < <(find "$search_root" \( "${prune[@]}" \) -prune -o \
             -type f -name "$unit" ! -path "$1/$unit" -print)
         case ${#found[@]} in
             0) echo "no unit found for the drop-ins in ${dropins##*/}"; return 1 ;;
@@ -115,7 +142,7 @@ verify_in_root() { # UNIT_SOURCE ROOT
         fi
     done < <(exec_programs "$units")
     mapfile -t names < <(find "$units" -maxdepth 1 -type f -printf '%f\n' | sort)
-    ((${#names[@]})) || return 0
+    ((${#names[@]})) || { echo "no units or drop-ins found"; return 1; }
     systemd-analyze verify --man=no --recursive-errors=yes --root="$root" "${names[@]}" 2>&1
 }
 
@@ -124,7 +151,7 @@ verify_on_host() { # UNIT_SOURCE STAGE
     mkdir -p "$2"
     stage_units "$1" "$2" || return 1
     mapfile -t names < <(find "$2" -maxdepth 1 -type f -printf '%p\n' | sort)
-    ((${#names[@]})) || return 0
+    ((${#names[@]})) || { echo "no units or drop-ins found"; return 1; }
     output=$(systemd-analyze verify --man=no "${names[@]}" 2>&1) || rc=$?
     if ((rc != 0)) && [[ -z $output ]]; then
         echo "systemd-analyze failed with status $rc and no message"

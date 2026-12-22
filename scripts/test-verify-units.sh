@@ -62,5 +62,39 @@ for mode in "${modes[@]}"; do
     expect fail orphan 'no unit found'
     expect fail twin-dropin 'more than one unit'
     expect fail missing-requires nowhere-to-be-found
+    mkdir -p "$tmp/empty"
+    expect fail empty 'no units or drop-ins found'
+done
+
+# --all must find a directory that holds only drop-ins, check it against its
+# parent elsewhere, and ignore copies in build output. Its own tree, so the
+# names cannot collide with the cases above.
+all=$(mktemp -d)
+trap 'rm -rf "$tmp" "$all"' EXIT
+mkdir -p "$all/good/vendor" "$all/good/ours/agent.service.d" "$all/good/build" \
+    "$all/bad/vendor" "$all/bad/ours/agent.service.d"
+printf '%b\n' "$service" >"$all/good/vendor/agent.service"
+printf '%b\n' "$service" >"$all/good/build/agent.service"
+printf '[Service]\nNoNewPrivileges=yes\n' >"$all/good/ours/agent.service.d/10-good.conf"
+printf '%b\n' "$service" >"$all/bad/vendor/agent.service"
+printf '[Service]\nNoNewPrivilege=yes\n' >"$all/bad/ours/agent.service.d/10-typo.conf"
+for mode in "${modes[@]}"; do
+    export VERIFY_UNITS_MODE=$mode
+    got=pass
+    output=$(UNIT_SEARCH_ROOT=$all/good "$here/verify-units.sh" --all "$all/good" 2>&1) || got=fail
+    if [[ $got == pass && $output == *"ok   units in $all/good/ours"* && $output == *"ok   units in $all/good/vendor"* ]]; then
+        echo "ok   --all finds drop-in-only directories ($mode mode)"
+    else
+        printf 'FAIL --all on a good tree (%s mode): got %s\n%s\n' "$mode" "$got" "$output" >&2
+        failed=1
+    fi
+    got=pass
+    output=$(UNIT_SEARCH_ROOT=$all/bad "$here/verify-units.sh" --all "$all/bad" 2>&1) || got=fail
+    if [[ $got == fail && $output == *NoNewPrivilege* && $output == *"FAIL units in $all/bad/ours"* ]]; then
+        echo "ok   --all rejects a bad drop-in-only directory ($mode mode)"
+    else
+        printf 'FAIL --all on a bad tree (%s mode): got %s\n%s\n' "$mode" "$got" "$output" >&2
+        failed=1
+    fi
 done
 exit "$failed"
