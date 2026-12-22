@@ -33,7 +33,7 @@ refused() { # VARIANT REGEX-THE-REFUSAL-MUST-MATCH
 }
 
 refused unsigned 'not signed' || rc=1
-refused tampered 'GPG check FAILED|BAD|does not verify|digest|signature' || rc=1
+refused tampered 'Signature.*BAD|GPG check FAILED' || rc=1
 
 cp tests/fixtures/register-with-systemd.repo /etc/yum.repos.d/
 if out=$(dnf_only register-with-systemd install fake-edr-1.0.0-1 2>&1); then

@@ -49,12 +49,17 @@ first=$(cd "$out/rpms" && ls fake-edr-1.0.0-1.*.rpm)
 cp "$out/rpms/$first" "$out/repo/unsigned/"
 publish "$out/repo/unsigned"
 
-# Change one byte near the end of the payload of a signed package.
+# Change one byte in the signed header of a signed package: the first letter
+# of its Summary. dnf checks the signature from the header alone, so a change
+# in the payload would get past that check and fail later, at unpacking.
 cp "$out/repo/good/$first" "$out/repo/tampered/"
 file=$out/repo/tampered/$first
-offset=$(($(stat -c %s "$file") - 64))
-byte=$(od -An -tu1 -j "$offset" -N1 "$file" | tr -d ' ')
-printf '%b' "\\$(printf %03o $(((byte + 1) % 256)))" | dd of="$file" bs=1 seek="$offset" conv=notrunc status=none
+offset=$(grep -abo 'Demo security agent' "$file" | head -n 1 | cut -d: -f1)
+if [[ -z $offset ]]; then
+    echo "FAIL: the Summary to tamper with was not found in $first" >&2
+    exit 1
+fi
+printf 'X' | dd of="$file" bs=1 seek="$offset" conv=notrunc status=none
 publish "$out/repo/tampered"
 
 echo "signed with throwaway key $keyid; repositories in $out/repo"
