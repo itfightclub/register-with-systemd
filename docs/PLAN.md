@@ -137,8 +137,8 @@ tamper_protection = false
 - It runs as root, as real EDR agents do.
 
 **Spec.**
-- `%systemd_post`/`%systemd_preun`/`%systemd_postun_with_restart`, plus `systemctl daemon-reload` in `%postun` (an archive lesson).
 - `%dir /var/lib/fake-edr` is owned by the package.
+- **Built once on EL9, installed on EL8 to 10**, so the scriptlets use plain `systemctl` instead of the `%systemd_*` macros: on EL9 those expand to `systemd-update-helper`, which EL8's systemd 239 lacks (found in the milestone 3 review).
 
 ### fake-edr-register (the deliverable)
 
@@ -250,6 +250,7 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 | 10 | Token never logged | The token appears in no journal entry, `/status` output or test log (it may appear in `ps`) |
 | 11 | Golden image | `podman build` from `N-init` installing from the repo: no marker, no `registration.json`, empty machine-id; two containers from it get **different** `agent_id`s at first boot. A second image with stale state and a cleared machine-id is detected and re-registered |
 | 12 | Force | `fake-edr-register --force` gives a new `agent_id` and updates the marker |
+| 14 | Vendor upgrade and removal | The vendor package's own scriptlets on each release: upgrading a running, enabled agent keeps it enabled and restarts it with the new version (new PID, journal shows release 2); removal stops and disables it and systemd forgets the unit. Runs last |
 | 13 | No systemd | In a plain `almalinux:N` container (not `-init`): installing both packages enables, registers and starts nothing (no symlinks in `/etc/systemd/system/*.wants`, no marker, no `registration.json`); `fake-edr run` started by hand serves `/status` with `systemd.booted:false` and `error:"not running on a systemd system"`; `fake-edrctl control start` exits 69 |
 
 Each scenario must fail if the feature is broken. Skips are reported as skipped. SELinux is not tested.
@@ -267,7 +268,7 @@ The `protect-main` ruleset exists with no required checks. Each check is added a
 |---|---|---|---|
 | 1 | **Repo hygiene** | LF line endings (`.gitattributes`), `.gitignore`, the cleaned-up dev container, this plan, `CLAUDE.md` | Done (PR #1) |
 | 2 | **AI workflow and checks** | `CLAUDE.md` commands, `.claude/settings.json` with the edit hook (gofmt/go vet, shellcheck, strict unit check, actionlint, rpmlint), the reviewer agent, the `finish-milestone` skill, the first `docs/AI-WORKFLOW.md` entries, `verify-units.sh` + self-test, `check-no-secrets.sh` + self-test, `check.sh`, the CI job `Static checks (AlmaLinux 9)` | Done (PR #2) |
-| 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1 and 8 | In review |
+| 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1, 8 and 14 | In review |
 | 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM; scenarios 0b, 2a–7, 9, 10, 12 and 13 | |
 | 5 | **Golden image** | Scenario 11 + `docs/GOLDEN-IMAGE.md` | |
 | 6 | **README and final review** | The full README (vendor-package explanation, warning about tokens baked into RPMs) and a whole-repo review | |
@@ -309,7 +310,7 @@ From `itfightclub/register-with-systemd-archive` at commit `41ccec3`, cloned out
 
 ## Open questions
 
-None at the moment.
+1. **How fake-edr-register is built (milestone 4).** The brief asks its spec to use `%systemd_post`/`%systemd_preun`. Built once on EL9, those macros call `systemd-update-helper`, which EL8 lacks (see milestone 3). Options: (a) build fake-edr-register on each release, in that release's own container, with a dist tag (`.el8`, `.el9`, `.el10`), which keeps the macros working and is how in-house packages are usually built; or (b) build it once like the vendor package and use plain `systemctl`. Recommended: (a).
 
 ## To discuss later
 
