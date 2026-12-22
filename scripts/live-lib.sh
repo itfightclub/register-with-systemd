@@ -100,8 +100,21 @@ register_events_since_reboot() {
 }
 register_events_since() { # CURSOR
     [[ -n $1 ]] || { echo "register_events_since: no cursor" >&2; return 1; }
+    # The script logs just before it exits, and journald writes the entry a
+    # moment later: a test that saw the unit finish can read too early (CI
+    # found this on AlmaLinux 8 and 9). --sync waits for everything logged
+    # so far to be written.
+    journalctl --sync
     journalctl --no-pager -q --after-cursor "$1" SYSLOG_IDENTIFIER=fake-edr-register -o json |
         jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
+}
+
+# For a failed event check: the script's entries after CURSOR, as JSON lines
+# with the fields that matter, whatever their identifier.
+show_register_entries() { # CURSOR
+    journalctl --no-pager -q --after-cursor "$1" -o json |
+        jq -c 'select((.MESSAGE // "" | tostring | test("regist")) or .FAKE_EDR_REGISTER_EVENT != null)
+            | {SYSLOG_IDENTIFIER, FAKE_EDR_REGISTER_EVENT, _COMM, MESSAGE}' >&2
 }
 
 # The agent ID in fake-edr's state, or nothing.

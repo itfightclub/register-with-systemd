@@ -36,7 +36,7 @@ fi
 check wait_for "the registration service failed" has_state fake-edr-register.service failed
 check expect_prop fake-edr-register.service ExecMainStatus 3
 events=$(register_events_since "$cursor" | tr '\n' ' ')
-if [[ $events == "rejected " ]]; then ok "journal: rejected, with no retry"; else fail "journal: expected rejected only, got: ${events:-nothing}"; rc=1; fi
+if [[ $events == "rejected " ]]; then ok "journal: rejected, with no retry"; else fail "journal: expected rejected only, got: ${events:-nothing}"; show_register_entries "$cursor"; rc=1; fi
 if [[ -e /var/lib/fake-edr-register/registered ]]; then fail "a marker was written"; rc=1; else ok "no marker"; fi
 
 if out=$(systemctl start fake-edr.service 2>&1); then

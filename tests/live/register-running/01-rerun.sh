@@ -14,7 +14,7 @@ pid=$(prop fake-edr.service MainPID)
 cursor=$(journal_cursor)
 if out=$(/usr/libexec/fake-edr-register/fake-edr-register 2>&1); then ok "a second run exits 0"; else fail "a second run failed: $out"; rc=1; fi
 events=$(register_events_since "$cursor" | tr '\n' ' ')
-if [[ $events == "already_registered " ]]; then ok "journal: already_registered only"; else fail "journal: expected already_registered only, got: ${events:-nothing}"; rc=1; fi
+if [[ $events == "already_registered " ]]; then ok "journal: already_registered only"; else fail "journal: expected already_registered only, got: ${events:-nothing}"; show_register_entries "$cursor"; rc=1; fi
 if [[ $(agent_id) == "$expected" ]]; then ok "the agent ID is unchanged"; else fail "the agent ID changed to $(agent_id)"; rc=1; fi
 check expect_prop fake-edr.service MainPID "$pid"
 exit "$rc"

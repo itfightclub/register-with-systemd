@@ -23,7 +23,7 @@ else
 fi
 wait "$holder"
 events=$(register_events_since "$cursor" | tr '\n' ' ')
-if [[ $events =~ ^(retry )+registered\ $ ]]; then ok "journal: $events"; else fail "journal: expected retries then registered, got: ${events:-nothing}"; rc=1; fi
+if [[ $events =~ ^(retry )+registered\ $ ]]; then ok "journal: $events"; else fail "journal: expected retries then registered, got: ${events:-nothing}"; show_register_entries "$cursor"; rc=1; fi
 delays=$(journalctl --no-pager -q --after-cursor "$cursor" FAKE_EDR_REGISTER_EVENT=retry -o json | jq -r .FAKE_EDR_REGISTER_DELAY | tr '\n' ' ')
 if [[ $delays =~ ^2\ 4\ (8\ )?$ ]]; then ok "retry delays grow: $delays"; else fail "retry delays: expected 2 4 [8], got: ${delays:-none}"; rc=1; fi
 if [[ -n $(journalctl --no-pager -q --after-cursor "$cursor" FAKE_EDR_REGISTER_EVENT=registered FAKE_EDR_REGISTER_FORCED=true) ]]; then
