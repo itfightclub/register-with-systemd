@@ -1,0 +1,4 @@
+# Store and check out text files with LF line endings on every platform
+# (Windows host, WSL, dev container). Shell scripts and systemd unit
+# files break with CRLF line endings.
+* text=auto eol=lf
