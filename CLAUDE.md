@@ -6,6 +6,17 @@ Shows how to register a third-party agent that ships as a vendor-signed RPM with
 - `fake-edr-register/` is the deliverable: the `fake-edr-register` RPM, its oneshot service, the drop-in and the registration script.
 - The repo and the local dnf repository are both called `register-with-systemd`.
 
+## Commands
+
+| Command | Where | What |
+|---|---|---|
+| `scripts/check.sh` | Dev container, CI | Every static check. Run before every commit |
+| `scripts/verify-units.sh PATH...` or `--all` | Dev container, CI | Strict unit check for files or directories, or every directory in the repo that holds units |
+| `scripts/test-verify-units.sh` | Dev container, CI | Proves the unit check rejects bad units for the right reason |
+| `scripts/check-no-secrets.sh [DIR]` | Dev container, CI | Fails on GitHub tokens and private keys |
+
+The dev container cannot start units: systemd is not PID 1 and there is no podman. Live tests run only in CI. When a milestone's work is complete, use the `finish-milestone` skill; reviews use the `reviewer` agent.
+
 ## The boundary
 
 `fake-edr/` is treated as code we received from a vendor. Nothing in it may refer to `fake-edr-register`, and nothing in `fake-edr-register/` may change a file that the `fake-edr` package owns. Every link between the two, including `Requires=`, `After=`, enabling units and overrides, lives in `fake-edr-register/`, under `/etc`. `rpm -V fake-edr` must stay clean.

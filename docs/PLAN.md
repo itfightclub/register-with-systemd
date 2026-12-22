@@ -26,7 +26,7 @@ The repo describes fake-edr only as "a typical vendor agent" and never compares 
   settings.json                narrow permissions + PostToolUse hook
   hooks/check-edited-file.sh   gofmt/go vet, shellcheck, strict unit check, actionlint
   agents/reviewer.md           general reviewer (from the archive's chapter reviewer)
-  skills/add-live-test/        the one reusable skill (SKILL.md + template)
+  skills/finish-milestone/     the one reusable skill: the definition of done, step by step
 .github/workflows/ci.yml
 fake-edr/                      "vendor" source tree, its own Go module, standard library only
   go.mod                       module example.com/fake-edr
@@ -263,14 +263,16 @@ The `protect-main` ruleset exists with no required checks. Each check is added a
 
 ## Milestones (one branch and PR each; I ask before every push)
 
-1. **Repo hygiene.** `.gitattributes` + renormalise, `.gitignore`, and Dockerfile/devcontainer tidy-ups, including removing a stray comment that referred to another project.
-2. **AI workflow and checks.** `CLAUDE.md`, settings, hook, reviewer, skill, the first `AI-WORKFLOW.md` entry, `verify-units.sh` + self-test, `check.sh`, `check-no-secrets.sh`, CI static job.
-3. **fake-edr.** Go code + tests, unit, config, spec, signing, repo; scenarios 0, 1 and 8.
-4. **fake-edr-register.** Script, oneshot, drop-in, spec; scenarios 0b, 2a–7, 9, 10, 12 and 13.
-5. **Golden image.** Scenario 11 + `docs/GOLDEN-IMAGE.md`.
-6. **README and final review.**
+| # | Milestone | What it delivers | Status |
+|---|---|---|---|
+| 1 | **Repo hygiene** | LF line endings (`.gitattributes`), `.gitignore`, the cleaned-up dev container, this plan, `CLAUDE.md` | Done (PR #1) |
+| 2 | **AI workflow and checks** | `CLAUDE.md` commands, `.claude/settings.json` with the edit hook (gofmt/go vet, shellcheck, strict unit check, actionlint, rpmlint), the reviewer agent, the `finish-milestone` skill, the first `docs/AI-WORKFLOW.md` entries, `verify-units.sh` + self-test, `check-no-secrets.sh` + self-test, `check.sh`, the CI job `Static checks (AlmaLinux 9)` | In review |
+| 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1 and 8 | |
+| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM; scenarios 0b, 2a–7, 9, 10, 12 and 13 | |
+| 5 | **Golden image** | Scenario 11 + `docs/GOLDEN-IMAGE.md` | |
+| 6 | **README and final review** | The full README (vendor-package explanation, warning about tokens baked into RPMs) and a whole-repo review | |
 
-Done means: `check.sh` passes, CI is green on 8/9/10, a reviewer pass has run, and `AI-WORKFLOW.md` has an honest dated entry.
+A milestone is done when `scripts/check.sh` passes, CI is green on 8, 9 and 10 (from milestone 3 on), a separate reviewer pass has run, and `docs/AI-WORKFLOW.md` has an honest dated entry. The status column is updated in each milestone's PR.
 
 ## What I reused from the archive, and why
 

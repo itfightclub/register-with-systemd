@@ -45,3 +45,6 @@ gnupg-*/
 *.gpg
 *.asc
 *.key
+
+# Personal Claude Code settings stay out of the repo
+.claude/settings.local.json
