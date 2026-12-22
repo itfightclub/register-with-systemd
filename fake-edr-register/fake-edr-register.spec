@@ -45,7 +45,6 @@ install -D -m 0644 %{SOURCE1} %{buildroot}%{_unitdir}/fake-edr-register.service
 install -D -m 0644 %{SOURCE2} %{buildroot}%{_sysconfdir}/systemd/system/fake-edr.service.d/10-fake-edr-register.conf
 install -D -m 0600 %{SOURCE3} %{buildroot}%{_sysconfdir}/fake-edr-register/token
 install -d -m 0700 %{buildroot}%{_sharedstatedir}/fake-edr-register
-touch %{buildroot}%{_sharedstatedir}/fake-edr-register/registered
 
 %post
 %systemd_post fake-edr-register.service
