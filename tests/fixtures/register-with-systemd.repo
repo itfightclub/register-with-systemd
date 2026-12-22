@@ -1,0 +1,11 @@
+# Test fixture, not shipped: stands in for the dnf repository configuration
+# a customer would have for the vendor's packages and their own. run-live.sh
+# publishes the repository at /srv/register-with-systemd inside the test
+# container. Signatures are checked on the packages and on the metadata.
+[register-with-systemd]
+name=register-with-systemd (local test repository)
+baseurl=file:///srv/register-with-systemd/repo/good
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///srv/register-with-systemd/RPM-GPG-KEY-register-with-systemd
