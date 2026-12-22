@@ -12,6 +12,6 @@ check() { "$@" || rc=1; }
 expected=$(cat /var/tmp/expected-agent-id)
 check wait_for "the agent is active" has_state fake-edr.service active
 check wait_for "the agent reports agent ID $expected" status_is ".agent_id == \"$expected\" and .registered == true"
-events=$(register_events | tr '\n' ' ')
-if [[ $events == "already_registered " ]]; then ok "journal this boot: already_registered only"; else fail "journal this boot: expected already_registered only, got: ${events:-nothing}"; rc=1; fi
+events=$(register_events_since_reboot | tr '\n' ' ')
+if [[ $events == "already_registered " ]]; then ok "journal since the reboot: already_registered only"; else fail "journal since the reboot: expected already_registered only, got: ${events:-nothing}"; rc=1; fi
 exit "$rc"

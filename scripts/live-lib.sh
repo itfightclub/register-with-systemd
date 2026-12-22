@@ -83,10 +83,12 @@ journal_cursor() {
 }
 
 # fake-edr-register's events (FAKE_EDR_REGISTER_EVENT values), one per line,
-# oldest first: this boot, or after CURSOR.
-register_events() {
-    journalctl --no-pager -q -b SYSLOG_IDENTIFIER=fake-edr-register -o json |
-        jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
+# oldest first: since the reboot, or after CURSOR. "journalctl -b" cannot
+# tell the boots apart: a container keeps the host kernel's boot ID across
+# podman restart. live-tests.sh saves the cursor before the reboot instead.
+reboot_cursor_file=/var/tmp/live-tests.reboot-cursor
+register_events_since_reboot() {
+    register_events_since "$(cat "$reboot_cursor_file")"
 }
 register_events_since() { # CURSOR
     journalctl --no-pager -q --after-cursor "$1" SYSLOG_IDENTIFIER=fake-edr-register -o json |

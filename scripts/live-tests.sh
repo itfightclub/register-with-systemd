@@ -69,6 +69,8 @@ for test in "${tests[@]}"; do
     echo "== $test"
     if "$test"; then echo "ok   $test"; else failed+=("$test"); fi
 done
+# The after-reboot tests look at the journal from here on: see live-lib.sh.
+if [[ $phase == before ]]; then journal_cursor >"$reboot_cursor_file"; fi
 if ((${#failed[@]})); then
     printf 'FAILED (%s, %s reboot):\n' "$suite" "$phase" >&2
     printf '  %s\n' "${failed[@]}" >&2

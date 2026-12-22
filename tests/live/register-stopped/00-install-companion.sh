@@ -40,7 +40,7 @@ else
     fail "agent ID mismatch: state '${id}', marker: $(grep agent_id /var/lib/fake-edr-register/registered)"
     rc=1
 fi
-if register_events | grep -qx registered; then ok "journal: registered"; else fail "no 'registered' event in the journal"; rc=1; fi
+if [[ -n $(journalctl --no-pager -q SYSLOG_IDENTIFIER=fake-edr-register FAKE_EDR_REGISTER_EVENT=registered) ]]; then ok "journal: registered"; else fail "no 'registered' event in the journal"; rc=1; fi
 printf '%s\n' "$id" >/var/tmp/expected-agent-id
 
 if [[ $(prop fake-edr.service DropInPaths) == *"/etc/systemd/system/fake-edr.service.d/10-fake-edr-register.conf"* ]]; then
@@ -53,6 +53,12 @@ if [[ " $(prop fake-edr.service Requires) " == *" fake-edr-register.service "* ]
     ok "fake-edr.service requires fake-edr-register.service"
 else
     fail "fake-edr.service Requires: $(prop fake-edr.service Requires)"
+    rc=1
+fi
+if [[ " $(prop fake-edr.service After) " == *" fake-edr-register.service "* ]]; then
+    ok "fake-edr.service is ordered after fake-edr-register.service"
+else
+    fail "fake-edr.service After: $(prop fake-edr.service After)"
     rc=1
 fi
 if out=$(rpm -V fake-edr 2>&1); then ok "rpm -V fake-edr is clean"; else fail "rpm -V fake-edr: $out"; rc=1; fi

@@ -20,6 +20,7 @@ else
 fi
 if rpm -q fake-edr >/dev/null; then ok "fake-edr is still installed"; else fail "removing the companion removed fake-edr"; exit 1; fi
 check expect_prop fake-edr.service MainPID "$pid"
+check expect_prop fake-edr-register.service ActiveState inactive
 check wait_for "the agent still reports agent ID $expected" status_is ".agent_id == \"$expected\" and .registered == true"
 check expect_prop fake-edr.service DropInPaths ""
 if [[ " $(prop fake-edr.service Requires) " != *" fake-edr-register.service "* ]]; then

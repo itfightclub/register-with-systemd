@@ -25,11 +25,11 @@ else
     rc=1
 fi
 
-events=$(register_events | tr '\n' ' ')
+events=$(register_events_since_reboot | tr '\n' ' ')
 if [[ $events == "already_registered " ]]; then
-    ok "journal this boot: already_registered only"
+    ok "journal since the reboot: already_registered only"
 else
-    fail "journal this boot: expected already_registered only, got: ${events:-nothing}"
+    fail "journal since the reboot: expected already_registered only, got: ${events:-nothing}"
     rc=1
 fi
 if out=$(rpm -V fake-edr 2>&1); then ok "rpm -V fake-edr is clean"; else fail "rpm -V fake-edr: $out"; rc=1; fi
