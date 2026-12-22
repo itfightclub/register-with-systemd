@@ -268,8 +268,8 @@ The `protect-main` ruleset exists with no required checks. Each check is added a
 |---|---|---|---|
 | 1 | **Repo hygiene** | LF line endings (`.gitattributes`), `.gitignore`, the cleaned-up dev container, this plan, `CLAUDE.md` | Done (PR #1) |
 | 2 | **AI workflow and checks** | `CLAUDE.md` commands, `.claude/settings.json` with the edit hook (gofmt/go vet, shellcheck, strict unit check, actionlint, rpmlint), the reviewer agent, the `finish-milestone` skill, the first `docs/AI-WORKFLOW.md` entries, `verify-units.sh` + self-test, `check-no-secrets.sh` + self-test, `check.sh`, the CI job `Static checks (AlmaLinux 9)` | Done (PR #2) |
-| 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1, 8 and 14 | In review |
-| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM; scenarios 0b, 2a–7, 9, 10, 12 and 13 | |
+| 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1, 8 and 14 | Done (PR #3) |
+| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM; scenarios 0b, 2a–7, 9, 10, 12 and 13 | In progress |
 | 5 | **Golden image** | Scenario 11 + `docs/GOLDEN-IMAGE.md` | |
 | 6 | **README and final review** | The full README (vendor-package explanation, warning about tokens baked into RPMs) and a whole-repo review | |
 
@@ -306,11 +306,12 @@ From `itfightclub/register-with-systemd-archive` at commit `41ccec3`, cloned out
 - **Token:** plain text, may appear in `ps`, never logged.
 - **Signed install:** local `createrepo_c` repo, `gpgcheck=1`, `repo_gpgcheck=1`.
 - **Boundary:** all linking lives in fake-edr-register.
+- **Builds (decided after milestone 3):** fake-edr is built once, on EL9, and installed on all three releases, as a vendor ships it. fake-edr-register is built on each release, in that release's own container, with a dist tag, so its `%systemd_*` macros match the systemd it installs on. CI jobs stay parallel: public-repo runners are free, and gating would only delay results.
 - **Names:** no real agent product is named or compared to, anywhere in the repo.
 
 ## Open questions
 
-1. **How fake-edr-register is built (milestone 4).** The brief asks its spec to use `%systemd_post`/`%systemd_preun`. Built once on EL9, those macros call `systemd-update-helper`, which EL8 lacks (see milestone 3). Options: (a) build fake-edr-register on each release, in that release's own container, with a dist tag (`.el8`, `.el9`, `.el10`), which keeps the macros working and is how in-house packages are usually built; or (b) build it once like the vendor package and use plain `systemctl`. Recommended: (a).
+None at the moment.
 
 ## To discuss later
 
