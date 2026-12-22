@@ -13,6 +13,14 @@ require_live_system() {
     fi
 }
 
+# For the no-systemd suite: a throwaway container where PID 1 is not systemd.
+require_no_systemd() {
+    if [[ $(cat /proc/1/comm) == systemd || -d /run/systemd/system || ${ALLOW_LIVE_TESTS:-} != yes ]]; then
+        echo "refusing to run: needs a container without systemd and ALLOW_LIVE_TESTS=yes" >&2
+        exit 77
+    fi
+}
+
 ok() { echo "ok   $*"; }
 fail() {
     echo "FAIL $*" >&2
@@ -67,6 +75,27 @@ journal_has() { # PID FIELD=VALUE...
     local pid=$1
     shift
     [[ -n $(journalctl --no-pager -q -o cat "_PID=$pid" "$@") ]]
+}
+
+# The journal's position now, to look only at what is written after it.
+journal_cursor() {
+    journalctl --no-pager -n 0 --show-cursor | sed -n 's/^-- cursor: //p'
+}
+
+# fake-edr-register's events (FAKE_EDR_REGISTER_EVENT values), one per line,
+# oldest first: this boot, or after CURSOR.
+register_events() {
+    journalctl --no-pager -q -b SYSLOG_IDENTIFIER=fake-edr-register -o json |
+        jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
+}
+register_events_since() { # CURSOR
+    journalctl --no-pager -q --after-cursor "$1" SYSLOG_IDENTIFIER=fake-edr-register -o json |
+        jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
+}
+
+# The agent ID in fake-edr's state, or nothing.
+agent_id() {
+    jq -r '.agent_id // empty' /var/lib/fake-edr/registration.json 2>/dev/null
 }
 
 # Write a dnf repository file for one of the repositories run-live.sh built.
