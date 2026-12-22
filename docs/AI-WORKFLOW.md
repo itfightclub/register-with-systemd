@@ -98,4 +98,10 @@ The agent was smoke-tested by hand in the dev container before packaging. Every 
 - The unit waits for `network-online.target`, which could slow down starts in a container.
 - `curl` and `find` are expected in the init images; `run-live.sh` now names any tool that is missing.
 
-**CI:** pending, as this is the first run of the live tests.
+**CI:** the live tests passed on their first run, on AlmaLinux 8 (systemd 239), 9 (systemd 252) and 10 (systemd 257), in about a minute and a half each. The logs were read to confirm that every check ran:
+- dnf refused the unsigned package with "is not signed" and the tampered one with "GPG check FAILED".
+- The upgrade restarted the agent with release 2, and removal disabled it.
+- The unit-check self-test passed on systemd 239. That settles the open point from milestone 2: EL8's host mode does catch a `Requires=` that points to a missing unit.
+- The network wait did not slow anything down, and no test tool was missing.
+
+The static job failed instead. The new RPM build step ran `go build`, which stamps git information into the binary. In CI the checkout belongs to another user, so git refused and the build stopped with `error obtaining VCS status: exit status 128`. The live jobs had built without trouble, because their build container has no git and Go then skips the stamp. Claude reproduced the failure by pointing `GIT_DIR` at nothing, and fixed it with `-buildvcs=false`: the packages should not depend on git anyway.
