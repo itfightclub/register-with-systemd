@@ -129,3 +129,15 @@ The static job failed instead. The new RPM build step ran `go build`, which stam
   - Dismissed: the review suggested a different model name in the commit trailers. The trailer follows the session's attribution instruction.
 
 **Not testable here:** the dev container has no systemd as PID 1 and no podman, so none of the new live suites has run yet. Locally, the script tests (16 cases), the strict unit check, rpmlint on both packages and a syntax check of the built scriptlets all passed. Two mutations were tried: retrying a rejected token, and printing the token. The script tests failed on both.
+
+**CI:** it took four runs to get green, and two of the fixes along the way were wrong.
+- **Run 1:**
+  - The static job failed because sudo does not work in its rootless container. The new `REQUIRE_SCRIPT_TESTS` guard turned that into a failure instead of a silent skip, as the review intended. The job now runs `check.sh` as root, and the script tests run their not-root case as nobody.
+  - The bad-token suite found no "rejected" event on AlmaLinux 8 and 9, although the journal dump showed the entry. Claude blamed `journalctl -n 0 --show-cursor` and changed how the cursor is taken.
+- **Run 2:** the bad-token failure was unchanged. Claude then blamed a race with journald and added `journalctl --sync`. The no-systemd suite also failed on AlmaLinux 10, because the before-reboot cursor was now saved in a container without a journal (Claude's own change from run 1). Claude added a diagnostic that prints what the journal holds whenever an event check fails.
+- **Run 3:** the diagnostic settled it. The same cursor without a field match returned the "rejected" entry. On systemd 239 and 252, `journalctl --after-cursor` combined with a field match skips the first matching entry; 257 does not. The tests now read everything after the cursor and filter in jq. Two queries in the force-and-retry test had the same bug, and would have lost the first retry. The comments describing the two wrong diagnoses were corrected. The maintainer chose to keep `--sync` as a safeguard.
+- **Run 4:** everything passed on AlmaLinux 8.10 (systemd 239), 9.9 (252) and 10.3 (257). The logs were read to confirm that all five suites ran on each release. They show the retry delays of 2 then 4 seconds, the registration finishing before the agent started, the forced registration, the token absent from the journal, logs and `/status`, and only "already registered" after each reboot.
+
+**Lesson:** the first two fixes went in on a theory, without evidence. Adding the diagnostic first would have saved a round trip. When CI fails in a way that can't be reproduced locally, make the test print what it saw before changing anything.
+
+**Also asked:** the maintainer noticed that the sign step was slow on one run and asked about running gpg headless. Measured, key generation takes about a second; on that run the time went to `dnf install` on a slow runner. gpg already ran with `--batch` and an empty passphrase. Two messages were Claude's own doing and are gone now: the trustdb notice, caused by `--no-auto-check-trustdb`, and an `rpmsign` warning about `GPG_TTY`.

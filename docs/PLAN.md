@@ -1,6 +1,6 @@
 # Plan: register-with-systemd
 
-Status: **approved**; milestones 1–3 are done and milestone 4 is under review (last revised 2026-12-22). Progress is in the milestone table below.
+Status: **approved**; milestones 1–4 are done (last revised 2026-12-22). Progress is in the milestone table below.
 
 ## Goal
 
@@ -278,7 +278,7 @@ The `protect-main` ruleset exists with no required checks. Each check is added a
 | 1 | **Repo hygiene** | LF line endings (`.gitattributes`), `.gitignore`, the cleaned-up dev container, this plan, `CLAUDE.md` | Done (PR #1) |
 | 2 | **AI workflow and checks** | `CLAUDE.md` commands, `.claude/settings.json` with the edit hook (gofmt/go vet, shellcheck, strict unit check, actionlint, rpmlint), the reviewer agent, the `finish-milestone` skill, the first `docs/AI-WORKFLOW.md` entries, `verify-units.sh` + self-test, `check-no-secrets.sh` + self-test, `check.sh`, the CI job `Static checks (AlmaLinux 9)` | Done (PR #2) |
 | 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1, 8 and 14 | Done (PR #3) |
-| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM, the script's own tests, live-test suites; scenarios 0b, 2a–7, 9, 10, 12 and 13 | Review done; waiting for CI |
+| 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM, the script's own tests, live-test suites; scenarios 0b, 2a–7, 9, 10, 12 and 13 | Done (PR #4) |
 | 5 | **Golden image** | Scenario 11 + `docs/GOLDEN-IMAGE.md` | |
 | 6 | **README and final review** | The full README (vendor-package explanation, warning about tokens baked into RPMs) and a whole-repo review | |
 
