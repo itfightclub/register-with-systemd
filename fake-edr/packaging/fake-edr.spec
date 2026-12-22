@@ -19,7 +19,9 @@ Source4:        LICENSE
 Source5:        VENDOR.md
 ExclusiveArch:  x86_64 aarch64
 BuildRequires:  systemd-rpm-macros
-%{?systemd_requires}
+Requires(post): systemd
+Requires(preun): systemd
+Requires(postun): systemd
 
 %description
 fake-edr is a demo agent. It writes a heartbeat to the journal, serves its
@@ -44,19 +46,42 @@ install -D -m 0644 %{SOURCE2} %{buildroot}%{_unitdir}/fake-edr.service
 install -D -m 0600 %{SOURCE3} %{buildroot}%{_sysconfdir}/fake-edr/fake-edr.conf
 install -d -m 0700 %{buildroot}%{_sharedstatedir}/fake-edr
 
+# One package is built on EL9 for EL8, 9 and 10, so the scriptlets cannot
+# use the systemd_post, systemd_preun or systemd_postun macros: on EL9 they expand to calls to
+# systemd-update-helper, which EL8's systemd 239 does not have, so on EL8
+# removal would neither stop nor disable the agent and an upgrade would never
+# restart it. Plain systemctl works on all three. Nothing is started or
+# reloaded unless systemd is running, so an image build stays inert.
+
 %post
-# Follows the system's presets, which leave third-party units disabled: the
-# agent is installed, but neither enabled nor started.
-%systemd_post fake-edr.service
+if [ "$1" -eq 1 ]; then
+    # First install only. The presets leave third-party units disabled: the
+    # agent is installed, but neither enabled nor started.
+    systemctl --no-reload preset fake-edr.service >/dev/null 2>&1 || :
+fi
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || :
+fi
 
 %preun
-%systemd_preun fake-edr.service
+if [ "$1" -eq 0 ]; then
+    # Removal, not upgrade.
+    systemctl --no-reload disable fake-edr.service >/dev/null 2>&1 || :
+    if [ -d /run/systemd/system ]; then
+        systemctl stop fake-edr.service >/dev/null 2>&1 || :
+    fi
+fi
 
 %postun
-# Reload first, so that a restart on upgrade uses the new unit, and a removed
-# unit is forgotten.
-systemctl daemon-reload >/dev/null 2>&1 || :
-%systemd_postun_with_restart fake-edr.service
+if [ -d /run/systemd/system ]; then
+    # Reload first, so that a restart on upgrade uses the new unit, and a
+    # removed unit is forgotten.
+    systemctl daemon-reload >/dev/null 2>&1 || :
+    if [ "$1" -ge 1 ]; then
+        # Upgrade: restart the agent only if it was running.
+        systemctl try-restart fake-edr.service >/dev/null 2>&1 || :
+    fi
+fi
 
 %files
 %license LICENSE
