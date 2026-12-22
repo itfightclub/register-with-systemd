@@ -2,8 +2,8 @@
 # Scenario 1, before the reboot: installing fake-edr neither enables nor
 # starts it.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
-# shellcheck source=../../scripts/live-lib.sh
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
+# shellcheck source=../../../scripts/live-lib.sh
 . scripts/live-lib.sh
 require_live_system
 rc=0

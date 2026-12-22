@@ -32,7 +32,7 @@ jobs:
   live:
     name: Live tests (AlmaLinux ${{ matrix.release }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

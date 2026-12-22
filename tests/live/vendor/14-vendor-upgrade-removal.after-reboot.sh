@@ -4,8 +4,8 @@
 # with the new version; removal stops and disables it and systemd forgets the
 # unit. Runs last: it removes fake-edr.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
-# shellcheck source=../../scripts/live-lib.sh
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
+# shellcheck source=../../../scripts/live-lib.sh
 . scripts/live-lib.sh
 require_live_system
 rc=0
