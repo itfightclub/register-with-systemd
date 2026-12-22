@@ -105,3 +105,27 @@ The agent was smoke-tested by hand in the dev container before packaging. Every 
 - The network wait did not slow anything down, and no test tool was missing.
 
 The static job failed instead. The new RPM build step ran `go build`, which stamps git information into the binary. In CI the checkout belongs to another user, so git refused and the build stopped with `error obtaining VCS status: exit status 128`. The live jobs had built without trouble, because their build container has no git and Go then skips the stamp. Claude reproduced the failure by pointing `GIT_DIR` at nothing, and fixed it with `-buildvcs=false`: the packages should not depend on git anyway.
+
+## 2026-12-22: Milestone 4, the fake-edr-register package
+
+**Asked for:** the deliverable. That meant the registration script, its oneshot service, the drop-in for the vendor's unit, the demo token, the RPM, and live tests for scenarios 0b, 2a–7, 9, 10, 12 and 13.
+
+**Planned:** the maintainer decided before the work started that fake-edr-register is built on each release, so its `%systemd_*` macros match the systemd it installs on. fake-edr stays built once, on EL9. CI jobs stay parallel. Claude then split the live tests into suites, each in a fresh container, because the scenarios need different starting points: the agent stopped, the agent running, a wrong token in place before install, and no systemd at all.
+
+**What the AI got wrong:**
+
+- **The vendor's control tool would have logged the token.** While planning the token-never-logged test, Claude noticed that journald stores the sending process's command line in the trusted field `_CMDLINE`. `fake-edrctl management token set TOKEN` wrote a journal entry, so the token would have been in the journal. This was fixed in fake-edr before any registration code existed: `token set` no longer writes to the journal, and a Go test asserts it.
+- **The first script test leaked the token into its own output.** The stub `fake-edrctl` recorded its fourth argument, meant to be `--force`, but that argument was the token. The test's own guard caught it: every case fails if the token appears in the output.
+- ShellCheck rejected the test's style (conditions in single quotes, evaluated later). The test was restructured.
+- **`check.sh` would have stopped linting the new package without saying so.** Its release filter compared the release with `1`, and the new package's release is `1.el9`. Spotted while wiring the build in.
+- Found by the separate review agent before the first push:
+  - **Every live test had lost its exec bit, vendor suite included.** Claude set the bits, then ran `git reset` to split the work into commits, which dropped them. `check.sh` had passed before the reset and was not run again before committing. Every suite would have failed with "Permission denied". Lesson: run `check.sh` on what is actually committed.
+  - **`journalctl -b` cannot tell the boots apart in a container.** `podman restart` keeps the host kernel's boot ID, so "this boot" after the reboot would also have returned the events from before it. Three after-reboot checks would have failed on every release. The suite runner now saves a journal cursor before the reboot.
+  - **An empty `/etc/machine-id` would have made every boot re-register.** The marker would have stored an empty ID, and every later run would have taken the clone path. The script now refuses to run without a valid machine ID.
+  - **A test hook was shipped in a root script.** An environment variable could move the paths for the token and the marker. It was removed: the test now runs a copy with four path lines changed, and checks that only those changed.
+  - **After removal, the registration service stayed "active" without a unit file** until the next reboot. `%postun` now stops it after the `daemon-reload`, once the drop-in is gone and stopping it cannot stop the agent.
+  - **CI could have skipped the script tests without anyone noticing.** It now sets `REQUIRE_SCRIPT_TESTS=yes`, so a skip there fails the job.
+  - Noted for milestone 5: with `dnf --installroot` on a host where systemd runs, `%post` would see the host's systemd.
+  - Dismissed: the review suggested a different model name in the commit trailers. The trailer follows the session's attribution instruction.
+
+**Not testable here:** the dev container has no systemd as PID 1 and no podman, so none of the new live suites has run yet. Locally, the script tests (16 cases), the strict unit check, rpmlint on both packages and a syntax check of the built scriptlets all passed. Two mutations were tried: retrying a rejected token, and printing the token. The script tests failed on both.
