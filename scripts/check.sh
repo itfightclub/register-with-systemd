@@ -62,9 +62,10 @@ go_checks() {
 build_and_lint() {
     local out rc=0 rpm name rcfile
     out=$(mktemp -d)
-    if scripts/build-rpms.sh "$out" >"$out/build.log" 2>&1; then
+    if scripts/build-rpms.sh all "$out" >"$out/build.log" 2>&1; then
         for rpm in "$out"/rpms/*.rpm; do
-            [[ $(rpm -qp --qf '%{RELEASE}' "$rpm") == 1 ]] || continue # the others differ only in release
+            # Release 2 differs only in release. A dist tag may follow: 1.el9.
+            [[ $(rpm -qp --qf '%{RELEASE}' "$rpm") =~ ^1(\.|$) ]] || continue
             name=$(rpm -qp --qf '%{NAME}' "$rpm")
             rcfile=$(find . -path ./.git -prune -o -name "$name.rpmlintrc" -print -quit)
             rpmlint ${rcfile:+-f "$rcfile"} "$rpm" || rc=1
@@ -84,6 +85,11 @@ run "scripts are executable in git" scripts_executable
 run "no secrets in the repo" scripts/check-no-secrets.sh
 run "secrets check self-test" scripts/test-check-no-secrets.sh
 run "verify-units self-test" scripts/test-verify-units.sh
+if sudo -n true 2>/dev/null; then
+    run "fake-edr-register script tests" scripts/test-fake-edr-register.sh
+else
+    skip "fake-edr-register script tests" "they need password-less sudo"
+fi
 
 # verify-units.sh finds the directories itself; its self-test covers that.
 run "systemd units, strict" scripts/verify-units.sh --all
