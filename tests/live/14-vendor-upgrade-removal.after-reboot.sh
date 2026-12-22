@@ -24,15 +24,15 @@ else
     printf '%s\n' "$out" >&2
     exit 1
 fi
-rpm -q fake-edr-1.0.0-2 >/dev/null && ok "fake-edr-1.0.0-2 is installed" || { fail "fake-edr-1.0.0-2 is not installed"; rc=1; }
+if rpm -q fake-edr-1.0.0-2 >/dev/null; then ok "fake-edr-1.0.0-2 is installed"; else fail "fake-edr-1.0.0-2 is not installed"; rc=1; fi
 check expect_enabled fake-edr.service enabled
-check wait_for "agent is active after the upgrade" sh -c '[ "$(systemctl show --value -p ActiveState fake-edr.service)" = active ]'
+check wait_for "agent is active after the upgrade" has_state fake-edr.service active
 new_pid=$(prop fake-edr.service MainPID)
 if [[ $new_pid != "$old_pid" && $new_pid != 0 ]]; then ok "the upgrade restarted the agent ($old_pid -> $new_pid)"; else fail "the agent was not restarted by the upgrade (PID $new_pid)"; rc=1; fi
 check wait_for "journal: release 2 started as PID $new_pid" \
     journal_has "$new_pid" FAKE_EDR_EVENT=started FAKE_EDR_VERSION=1.0.0-2
 
-if out=$(dnf -y remove fake-edr 2>&1); then
+if out=$(dnf_only register-with-systemd remove fake-edr 2>&1); then
     ok "dnf removed fake-edr"
 else
     fail "dnf remove fake-edr:"

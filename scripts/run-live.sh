@@ -61,8 +61,15 @@ sudo podman run -d --name "$name" --privileged --systemd=always \
     "quay.io/almalinuxorg/$release-init" >/dev/null
 wait_for_boot
 
-# Test-only tools, from the release's own repositories.
+# Test-only tools, from the release's own repositories. The others are
+# expected in the init images; say so plainly if one is missing.
 sudo podman exec "$name" dnf -y -q install jq >/dev/null
+for tool in curl find jq; do
+    if ! sudo podman exec "$name" sh -c "command -v $tool" >/dev/null; then
+        echo "FAIL: $tool is missing in the AlmaLinux $release init image" >&2
+        exit 1
+    fi
+done
 
 sudo podman exec -e ALLOW_LIVE_TESTS=yes "$name" /repo/scripts/live-tests.sh before
 

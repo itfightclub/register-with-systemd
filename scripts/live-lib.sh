@@ -30,6 +30,10 @@ expect_prop() { # UNIT PROPERTY VALUE
     ok "$1 $2=$3"
 }
 
+has_state() { # UNIT STATE
+    [[ $(prop "$1" ActiveState) == "$2" ]]
+}
+
 expect_enabled() { # UNIT enabled|disabled
     local got
     got=$(systemctl is-enabled "$1" 2>/dev/null || true)
