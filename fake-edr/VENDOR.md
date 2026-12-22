@@ -32,7 +32,7 @@ $ curl -s localhost:47800/status
 - `machine_match` compares the machine the agent registered on with the current one (`/etc/machine-id`); `false` suggests a cloned image.
 - `systemd` reports whether systemd is PID 1 and whether a systemd unit started the agent. The agent only reports this; it never acts on it.
 
-Journal fields: `FAKE_EDR_EVENT` (`started`, `heartbeat`, `stopped`, `registered`, `registration_rejected`, `registration_cleared`), `FAKE_EDR_REGISTERED`, `FAKE_EDR_AGENT_ID`, `FAKE_EDR_MACHINE_MATCH`, `FAKE_EDR_SYSTEMD_BOOTED`, `FAKE_EDR_SYSTEMD_MANAGED`.
+Journal fields: `FAKE_EDR_EVENT` (`started`, `heartbeat`, `stopped`, `registration_cleared`), `FAKE_EDR_REGISTERED`, `FAKE_EDR_AGENT_ID`, `FAKE_EDR_MACHINE_MATCH`, `FAKE_EDR_SYSTEMD_BOOTED`, `FAKE_EDR_SYSTEMD_MANAGED`.
 
 ```console
 $ journalctl -u fake-edr FAKE_EDR_EVENT=heartbeat -o verbose
@@ -52,3 +52,5 @@ Registering and starting are separate steps.
 | `fake-edrctl version` | 0 |
 
 Usage errors exit 2. The token is checked against `demo_token` in the configuration, because this demo has no management server. The token is never printed or logged, but like any command-line argument it is visible in `ps` while the command runs.
+
+`management token set` writes nothing to the journal, on purpose: journald stores the sending process's command line (`_CMDLINE`), which would include the token. Whoever runs the command reports the result from its exit code and output.

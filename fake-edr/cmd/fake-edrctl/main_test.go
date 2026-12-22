@@ -65,8 +65,9 @@ func TestTokenSetAndStatus(t *testing.T) {
 	if code := ta.run([]string{"management", "token", "set", token}); code != exitOK {
 		t.Fatalf("token set: %d %s", code, ta.errs.String())
 	}
-	if !strings.Contains(ta.logs.String(), "FAKE_EDR_EVENT=registered") {
-		t.Errorf("no registered event in the journal: %q", ta.logs.String())
+	// journald would record this command line, token included, in _CMDLINE.
+	if ta.logs.Len() != 0 {
+		t.Errorf("token set wrote to the journal: %q", ta.logs.String())
 	}
 	if code := ta.run([]string{"management", "status", "--json"}); code != exitOK || !strings.Contains(ta.out.String(), `"registered":true`) {
 		t.Errorf("status after: %d %q", code, ta.out.String())
@@ -74,8 +75,12 @@ func TestTokenSetAndStatus(t *testing.T) {
 	if code := ta.run([]string{"management", "token", "set", token}); code != exitOK || !strings.Contains(ta.out.String(), "already registered") {
 		t.Errorf("second token set: %d %q", code, ta.out.String())
 	}
-	if code := ta.run([]string{"management", "token", "set", "--force", token}); code != exitOK || !strings.Contains(ta.logs.String(), "FAKE_EDR_FORCED=true") {
-		t.Errorf("forced token set: %d %q", code, ta.logs.String())
+	before := ta.out.Len()
+	if code := ta.run([]string{"management", "token", "set", "--force", token}); code != exitOK || !strings.Contains(ta.out.String()[before:], "registered: agent_id=") {
+		t.Errorf("forced token set: %d %q", code, ta.out.String()[before:])
+	}
+	if ta.logs.Len() != 0 {
+		t.Errorf("token set --force wrote to the journal: %q", ta.logs.String())
 	}
 	if code := ta.run([]string{"management", "token", "clear"}); code != exitOK {
 		t.Errorf("clear: %d", code)
@@ -94,8 +99,8 @@ func TestTokenRejected(t *testing.T) {
 	if strings.Contains(ta.errs.String()+ta.logs.String(), "wrong-token") {
 		t.Error("the rejected token was printed or logged")
 	}
-	if !strings.Contains(ta.logs.String(), "FAKE_EDR_EVENT=registration_rejected") {
-		t.Errorf("no rejected event: %q", ta.logs.String())
+	if ta.logs.Len() != 0 {
+		t.Errorf("a rejected token set wrote to the journal: %q", ta.logs.String())
 	}
 	ta.noTokenAnywhere(t)
 }

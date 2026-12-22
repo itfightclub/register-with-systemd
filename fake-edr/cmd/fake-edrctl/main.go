@@ -123,6 +123,10 @@ func (a *app) fail(code int, format string, v ...any) int {
 }
 
 // tokenSet registers the agent. The token never appears in any output or log.
+//
+// It deliberately writes nothing to the journal: journald records the
+// sender's command line in _CMDLINE, and this command line holds the token.
+// The caller reports the outcome, which the exit code and stdout give it.
 func (a *app) tokenSet(args []string) int {
 	var token string
 	force, count := false, 0
@@ -148,7 +152,6 @@ func (a *app) tokenSet(args []string) int {
 	case errors.Is(err, register.ErrNotConfigured):
 		return a.fail(exitConfiguration, "%v", err)
 	case errors.Is(err, register.ErrTokenRejected):
-		_ = a.journal.Send(journal.PriWarning, "registration rejected: the token did not match", map[string]string{"FAKE_EDR_EVENT": "registration_rejected"})
 		return a.fail(exitRejected, "registration rejected: the token did not match")
 	case errors.Is(err, fs.ErrPermission):
 		return a.fail(exitNoPermission, "permission denied: run as root")
@@ -160,13 +163,7 @@ func (a *app) tokenSet(args []string) int {
 		_, _ = fmt.Fprintf(a.stdout, "already registered: agent_id=%s (use --force to register again)\n", res.Registration.AgentID)
 		return exitOK
 	}
-	r := res.Registration
-	_ = a.journal.Send(journal.PriInfo, "agent registered: agent_id="+r.AgentID, map[string]string{
-		"FAKE_EDR_EVENT":    "registered",
-		"FAKE_EDR_AGENT_ID": r.AgentID,
-		"FAKE_EDR_FORCED":   fmt.Sprint(force),
-	})
-	_, _ = fmt.Fprintf(a.stdout, "registered: agent_id=%s\n", r.AgentID)
+	_, _ = fmt.Fprintf(a.stdout, "registered: agent_id=%s\n", res.Registration.AgentID)
 	return exitOK
 }
 
