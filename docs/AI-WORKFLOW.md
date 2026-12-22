@@ -67,4 +67,4 @@ The planned `add-live-test` skill became `finish-milestone`, because live tests 
 - The Dockerfile says CI covers EL8 and EL10, which becomes true in milestone 3.
 - The deny rules stop the Read tool from opening the `gh` login, but a shell command could still read it. Claude did not change the permission rules on its own; that is the maintainer's call.
 
-**CI:** pending, as this is the first run of the static job.
+**CI:** the static job passed on its first run, in about a minute, on the pull request and again on `main` after the merge. The log was read to confirm that every check really ran and that only the Go, boundary and rpmlint checks were skipped. The maintainer then made it a required check.
