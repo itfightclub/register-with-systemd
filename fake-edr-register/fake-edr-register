@@ -8,17 +8,16 @@
 #
 # Usage: fake-edr-register [--force]
 # Exit codes: those of `fake-edrctl management token set`; 0 when already
-# registered; 64 usage; 77 not root; 78 token file missing, empty or unsafe.
+# registered; 64 usage; 77 not root; 78 token file missing, empty or unsafe,
+# or no valid machine ID.
 # Written for Bash 4.4 (EL8).
 set -euo pipefail
 
-# FAKE_EDR_REGISTER_ROOT moves every path below for the script's own tests.
-readonly root=${FAKE_EDR_REGISTER_ROOT:-}
-readonly marker_dir=$root/var/lib/fake-edr-register
+readonly marker_dir=/var/lib/fake-edr-register
 readonly marker=$marker_dir/registered
-readonly token_file=$root/etc/fake-edr-register/token
-readonly machine_id_file=$root/etc/machine-id
-readonly ctl=fake-edrctl # /usr/bin/fake-edrctl, from the vendor package
+readonly token_file=/etc/fake-edr-register/token
+readonly machine_id_file=/etc/machine-id
+readonly ctl=/usr/bin/fake-edrctl # from the vendor package
 readonly delays=(2 4 8 16 30 30) # seconds between attempts, about 90 in all
 
 # One journal entry with structured fields. Outside a systemd unit, also
@@ -51,12 +50,14 @@ elif (($# != 0)); then
 fi
 ((EUID == 0)) || die 77 not_root "must be run as root"
 
+# systemd writes the machine ID early at boot, before this runs. Without one,
+# the marker could not tell this machine from a clone.
 machine_id=$(cat "$machine_id_file" 2>/dev/null || true)
-[[ $machine_id =~ ^[0-9a-f]{32}$ ]] || machine_id=
+[[ $machine_id =~ ^[0-9a-f]{32}$ ]] || die 78 machine_id_missing "$machine_id_file is missing or not a valid machine ID"
 
 if [[ -f $marker && $force == false ]]; then
     marker_machine=$(sed -n 's/^machine_id=//p' "$marker")
-    if [[ -n $machine_id && $marker_machine == "$machine_id" ]]; then
+    if [[ $marker_machine == "$machine_id" ]]; then
         log 6 already_registered "already registered on this machine; nothing to do" \
             "FAKE_EDR_REGISTER_AGENT_ID=$(sed -n 's/^agent_id=//p' "$marker")"
         exit 0

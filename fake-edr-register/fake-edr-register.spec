@@ -76,8 +76,9 @@ fi
 %preun
 if [ "$1" -eq 0 ]; then
     # Removal. The agent keeps running and stays registered: only disable the
-    # registration service. Stopping it would also stop fake-edr.service,
-    # because of the Requires= in the drop-in.
+    # registration service here. Stopping it now would also stop
+    # fake-edr.service, because of the Requires= in the drop-in; the postun
+    # scriptlet stops it once the drop-in is gone.
     systemctl --no-reload disable fake-edr-register.service >/dev/null 2>&1 || :
 fi
 # To stop the agent as well when this package is removed, replace the block
@@ -88,6 +89,12 @@ fi
 if [ -d /run/systemd/system ]; then
     # Forget the removed drop-in and unit, or read the new ones on upgrade.
     systemctl daemon-reload >/dev/null 2>&1 || :
+    if [ "$1" -eq 0 ]; then
+        # The drop-in is gone now, so the agent no longer requires the
+        # registration service: stopping it cannot stop the agent. Without
+        # this it would stay "active" without a unit file until the reboot.
+        systemctl stop fake-edr-register.service >/dev/null 2>&1 || :
+    fi
 fi
 # Without restart: restarting the registration service would restart the
 # agent through Requires= and run the registration again.

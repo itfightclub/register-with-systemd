@@ -1,8 +1,8 @@
 #!/bin/bash
 # Test fake-edr-register's logic without systemd: the marker, clone
 # detection, --force, retries and backoff, exit codes, token file checks, and
-# that the token is never printed. fake-edrctl and sleep are stubs on PATH;
-# every path the script uses is moved under a temporary root.
+# that the token is never printed. It runs a copy of the script whose paths
+# point into a temporary root, with stubs for fake-edrctl and sleep.
 #
 # Needs passwordless sudo, because the script must run as root and insists
 # the token file is owned by root. Without it the test reports itself skipped.
@@ -13,7 +13,6 @@
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-script=$repo/fake-edr-register/fake-edr-register
 token=ZmFrZS1yZWdpc3RyYXRpb24tYWJjMTIz
 this_machine=0123456789abcdef0123456789abcdef
 other_machine=fedcba9876543210fedcba9876543210
@@ -26,6 +25,20 @@ fi
 tmp=$(mktemp -d)
 trap 'sudo rm -rf "$tmp"' EXIT
 failed=0
+
+# The copy under test: only the four path lines differ from the shipped script.
+script=$tmp/fake-edr-register
+sed -e "s|^readonly marker_dir=/var/lib/|readonly marker_dir=$tmp/root/var/lib/|" \
+    -e "s|^readonly token_file=/etc/|readonly token_file=$tmp/root/etc/|" \
+    -e "s|^readonly machine_id_file=/etc/|readonly machine_id_file=$tmp/root/etc/|" \
+    -e "s|^readonly ctl=/usr/bin/fake-edrctl|readonly ctl=$tmp/bin/fake-edrctl|" \
+    "$repo/fake-edr-register/fake-edr-register" >"$script"
+chmod 0755 "$script"
+changed=$(diff "$repo/fake-edr-register/fake-edr-register" "$script" | grep -c '^>' || true)
+if ((changed != 4)); then
+    echo "FAIL: expected to change 4 path lines in the copy, changed $changed" >&2
+    exit 1
+fi
 
 # Stubs. fake-edrctl takes its exit codes, one per call, from $tmp/codes.
 mkdir "$tmp/bin"
@@ -59,7 +72,7 @@ $token}" | sudo tee "$tmp/root/etc/fake-edr-register/token" >/dev/null
 codes() { printf '%s\n' "$*" >"$tmp/codes"; }
 run() { # ARGS...   sets $rc and $output
     rc=0
-    output=$(sudo env PATH="$tmp/bin:/usr/bin:/bin" FAKE_EDR_REGISTER_ROOT="$tmp/root" "$script" "$@" 2>&1) || rc=$?
+    output=$(sudo env PATH="$tmp/bin:/usr/bin:/bin" "$script" "$@" 2>&1) || rc=$?
 }
 marker() { sudo cat "$tmp/root/var/lib/fake-edr-register/registered" 2>/dev/null || true; }
 count() { if [[ -f $tmp/$1 ]]; then wc -l <"$tmp/$1"; else echo 0; fi; }
@@ -145,11 +158,17 @@ run
 check "a missing token file fails with 78" '[[ $rc == 78 && $(count calls) == 0 ]]'
 
 fresh
+printf '\n' | sudo tee "$tmp/root/etc/machine-id" >/dev/null
+run
+check "an empty machine ID fails with 78, before fake-edrctl" \
+    '[[ $rc == 78 && $(count calls) == 0 && -z $(marker) ]]'
+
+fresh
 run --bogus
 check "an unknown option fails with 64" '[[ $rc == 64 && $(count calls) == 0 ]]'
 
 rc=0
-output=$(env PATH="$tmp/bin:/usr/bin:/bin" FAKE_EDR_REGISTER_ROOT="$tmp/root" "$script" 2>&1) || rc=$?
+output=$(env PATH="$tmp/bin:/usr/bin:/bin" "$script" 2>&1) || rc=$?
 check "not root fails with 77" '[[ $rc == 77 ]]'
 
 exit "$failed"
