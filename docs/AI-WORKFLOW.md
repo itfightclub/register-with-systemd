@@ -39,3 +39,32 @@ CI still has to confirm the first two.
 - Two of its proposals were dropped as unnecessary: a stdin option to keep the fake token out of `ps`, and a preset file for the vendor package.
 
 **Milestone 1 result:** `.gitattributes` (`* text=auto eol=lf`) fixed a working tree where every file had CRLF endings from the Windows mount. After normalising, `LICENSE` had no real change. Merged as PR #1, with no CI yet.
+
+## 2026-12-22: Milestone 2, AI workflow and checks
+
+**Asked for:** the milestone table in the plan, then milestone 2: the Claude Code settings, hook, reviewer and skill, the static checks and the first CI job.
+
+**Planned:** the archive's strict unit check was adapted first, because the new layout breaks one of its assumptions. The drop-in for the vendor's unit lives in `fake-edr-register/`, while the unit itself lives in `fake-edr/packaging/`. Every check got a test that makes it fail on purpose, following the archive's lesson that a check which cannot fail proves nothing:
+- The CRLF and executable-bit checks were tried on a staged CRLF file and on scripts staged without the bit.
+- The edit hook was tried on a bad file of each kind.
+
+The planned `add-live-test` skill became `finish-milestone`, because live tests only arrive in milestone 3, while the definition of done applies from now on.
+
+**What the AI got wrong:**
+
+- `systemd-analyze --help | grep -q` under `pipefail` can fail when `grep` exits early, which would silently choose the wrong check mode. The editor's newer ShellCheck reported it; the dev container's older one did not.
+- The self-test claimed, untested, that EL8 cannot catch a `Requires=` pointing to a missing unit. Claude checked it, found that systemd 252 catches it in both modes, and removed the claim. The EL8 job in milestone 3 will settle it for systemd 239.
+- A test loop of its own printed exit status 0 for every case, because a command substitution reset `$?` before it was read. Spotted before drawing any conclusion from it.
+- Found by the separate review agent before the first push, and reproduced by Claude:
+  - `check.sh` never found drop-ins: an alternation in `find -regex` only ever matched its first branch.
+  - Behind that, a `sed` would have turned a drop-in's path into the repo root, so the fix alone would have checked nothing while printing `ok`.
+  - A `#!` line anywhere in a file, such as a Markdown example or an RPM scriptlet, made it count as a shell script. That would have broken CI as soon as the specs arrive.
+  - The fixes moved directory discovery into `verify-units.sh --all`, with self-test cases that fail when discovery or the build-output exclusion is broken. Both were checked against deliberately broken copies.
+
+**Left as they are,** each with the reason:
+- `set -e` does not apply inside functions called with `||`. The reviewer found no way this could give a false pass.
+- Programs the repo provides are matched by name only.
+- The Dockerfile says CI covers EL8 and EL10, which becomes true in milestone 3.
+- The deny rules stop the Read tool from opening the `gh` login, but a shell command could still read it. Claude did not change the permission rules on its own; that is the maintainer's call.
+
+**CI:** pending, as this is the first run of the static job.

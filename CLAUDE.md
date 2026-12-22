@@ -11,7 +11,7 @@ Shows how to register a third-party agent that ships as a vendor-signed RPM with
 | Command | Where | What |
 |---|---|---|
 | `scripts/check.sh` | Dev container, CI | Every static check. Run before every commit |
-| `scripts/verify-units.sh PATH...` | Dev container, CI | Strict unit check for files or directories |
+| `scripts/verify-units.sh PATH...` or `--all` | Dev container, CI | Strict unit check for files or directories, or every directory in the repo that holds units |
 | `scripts/test-verify-units.sh` | Dev container, CI | Proves the unit check rejects bad units for the right reason |
 | `scripts/check-no-secrets.sh [DIR]` | Dev container, CI | Fails on GitHub tokens and private keys |
 
