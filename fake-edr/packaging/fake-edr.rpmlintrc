@@ -1,0 +1,9 @@
+# rpmlint findings that are deliberate in a third-party vendor package.
+# Static binaries: one build must run on EL8, 9 and 10 (CGO_ENABLED=0).
+addFilter("statically-linked-binary /opt/fake-edr/bin/")
+# Third-party agents commonly install under /opt/<vendor>.
+addFilter("dir-or-file-in-opt /opt/fake-edr")
+# The configuration holds the (demo) registration token: root only.
+addFilter("non-readable /etc/fake-edr/fake-edr.conf 600")
+# A demo agent; fake-edrctl help and VENDOR.md document it.
+addFilter("no-manual-page-for-binary fake-edrctl")

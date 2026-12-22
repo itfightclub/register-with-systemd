@@ -67,4 +67,41 @@ The planned `add-live-test` skill became `finish-milestone`, because live tests 
 - The Dockerfile says CI covers EL8 and EL10, which becomes true in milestone 3.
 - The deny rules stop the Read tool from opening the `gh` login, but a shell command could still read it. Claude did not change the permission rules on its own; that is the maintainer's call.
 
-**CI:** pending, as this is the first run of the static job.
+**CI:** the static job passed on its first run, in about a minute, on the pull request and again on `main` after the merge. The log was read to confirm that every check really ran and that only the Go, boundary and rpmlint checks were skipped. The maintainer then made it a required check.
+
+## 2026-12-22: Milestone 3, the fake-edr vendor package
+
+**Asked for:** the vendor package. That meant the agent and its control tool, the unit and the configuration, the signed RPM and local signed repository, and live tests on AlmaLinux 8, 9 and 10.
+
+**Planned:** Claude checked the facts the design rests on before writing code:
+- AlmaLinux 9's presets end in `disable *`.
+- EL9 compresses RPM payloads with zstd by default, which EL8 cannot read, so the package pins xz.
+- `createrepo_c` is in AppStream.
+
+The agent was smoke-tested by hand in the dev container before packaging. Every package variant was checked with `rpm -K` before the tests relied on it.
+
+**What the AI got wrong:**
+
+- `path.Base("")` returns `"."`, so the agent would have reported its unit as `"."` when run outside a service. Spotted while writing the code.
+- `gofmt` found an unformatted test file that the edit hook should have caught. The hook did not run, because hooks load when a session starts and this session started before the hook existed.
+- `VENDOR.md` named the registration package, which breaks the vendor boundary. `check.sh` caught it, which also confirmed that the boundary check can fail.
+- A glob meant for release 1 (`*-1.*.rpm`) also matched release 2, because the version `1.0.0` contains `-1.`.
+- The exit codes for "configuration problem" and "no systemd" had been the wrong way round in the plan. The code uses the conventional 78 (`EX_CONFIG`) and 69 (`EX_UNAVAILABLE`), and the plan was corrected.
+- Found by the separate review agent before the first push, and reproduced by Claude:
+  - **The tampered-package test did not test the signature.** Claude had changed a byte in the payload. dnf checks the signature from the header alone, so the package would have got past that check and failed later, at unpacking. `rpm -K` had flagged the file, which is why the mistake looked fine; dnf does not take that path. The tamper step now changes a byte of the signed header. rpm's own header check then reports `Header V4 RSA/SHA256 Signature … BAD`, and the test requires that kind of message.
+  - **The scriptlets did nothing on EL8.** The package is built once, on EL9, where the `%systemd_*` macros expand to calls to `systemd-update-helper`. EL8's systemd 239 does not have it. Removal would have left the agent running and enabled, and an upgrade would never have restarted it. No test covered either case. The spec now uses plain `systemctl`, guarded so that nothing starts or reloads without a running systemd. The new scenario 14 upgrades and removes the package on every release.
+  - **`%post` had no `daemon-reload`,** which CLAUDE.md requires.
+
+**A consequence for milestone 4:** the brief wants `%systemd_post`/`%systemd_preun` in the registration package's spec. That only works if that package is built on each release. This is an open question in the plan.
+
+**Left as they are,** to be checked in the first CI run:
+- The unit waits for `network-online.target`, which could slow down starts in a container.
+- `curl` and `find` are expected in the init images; `run-live.sh` now names any tool that is missing.
+
+**CI:** the live tests passed on their first run, on AlmaLinux 8 (systemd 239), 9 (systemd 252) and 10 (systemd 257), in about a minute and a half each. The logs were read to confirm that every check ran:
+- dnf refused the unsigned package with "is not signed" and the tampered one with "GPG check FAILED".
+- The upgrade restarted the agent with release 2, and removal disabled it.
+- The unit-check self-test passed on systemd 239. That settles the open point from milestone 2: EL8's host mode does catch a `Requires=` that points to a missing unit.
+- The network wait did not slow anything down, and no test tool was missing.
+
+The static job failed instead. The new RPM build step ran `go build`, which stamps git information into the binary. In CI the checkout belongs to another user, so git refused and the build stopped with `error obtaining VCS status: exit status 128`. The live jobs had built without trouble, because their build container has no git and Go then skips the stamp. Claude reproduced the failure by pointing `GIT_DIR` at nothing, and fixed it with `-buildvcs=false`: the packages should not depend on git anyway.

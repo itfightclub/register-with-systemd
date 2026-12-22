@@ -26,4 +26,20 @@ jobs:
       - name: Build the dev container image
         run: podman build -t dev -f .devcontainer/Dockerfile .
       - name: Run all static checks in it
-        run: podman run --rm -v "$PWD:/workspace:ro" dev scripts/check.sh
+        # The checkout is read-only. Build and lint caches go to /tmp.
+        run: podman run --rm -e GOCACHE=/tmp/go-cache -e GOLANGCI_LINT_CACHE=/tmp/lint-cache -v "$PWD:/workspace:ro" dev scripts/check.sh
+
+  live:
+    name: Live tests (AlmaLinux ${{ matrix.release }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        release: [8, 9, 10]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and sign the packages, boot systemd, and run the tests
+        run: scripts/run-live.sh ${{ matrix.release }}

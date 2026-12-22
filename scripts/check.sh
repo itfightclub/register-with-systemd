@@ -56,6 +56,26 @@ go_checks() {
     [[ -z $unformatted ]] || { printf 'not gofmt-formatted:\n%s\n' "$unformatted"; return 1; }
     (cd fake-edr && GOTOOLCHAIN=local go vet ./... && GOTOOLCHAIN=local go test ./... && golangci-lint run ./...)
 }
+# Build the packages the way CI does, then lint the results. A package's
+# deliberate exceptions live in NAME.rpmlintrc next to its spec, with reasons.
+# shellcheck disable=SC2317 # called through run
+build_and_lint() {
+    local out rc=0 rpm name rcfile
+    out=$(mktemp -d)
+    if scripts/build-rpms.sh "$out" >"$out/build.log" 2>&1; then
+        for rpm in "$out"/rpms/*.rpm; do
+            [[ $(rpm -qp --qf '%{RELEASE}' "$rpm") == 1 ]] || continue # the others differ only in release
+            name=$(rpm -qp --qf '%{NAME}' "$rpm")
+            rcfile=$(find . -path ./.git -prune -o -name "$name.rpmlintrc" -print -quit)
+            rpmlint ${rcfile:+-f "$rcfile"} "$rpm" || rc=1
+        done
+    else
+        cat "$out/build.log"
+        rc=1
+    fi
+    rm -rf "$out"
+    return "$rc"
+}
 
 run "shellcheck (${#scripts[@]} files)" shellcheck -x -P SCRIPTDIR "${scripts[@]}"
 run "actionlint" actionlint
@@ -84,6 +104,7 @@ mapfile -t specs < <(find . -path ./.git -prune -o -type f -name '*.spec' -print
 if ((${#specs[@]})); then
     # rpmlint exits 0 on warnings, which is what we want: only errors fail.
     run "rpmlint specs" rpmlint "${specs[@]}"
+    run "build the RPMs and lint them" build_and_lint
 else
     skip "rpmlint specs" "no specs yet"
 fi
