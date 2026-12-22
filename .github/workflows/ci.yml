@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# GitHub has no AlmaLinux runners. Ubuntu only starts the AlmaLinux containers;
+# every check and test runs inside them.
+jobs:
+  static:
+    name: Static checks (AlmaLinux 9)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the dev container image
+        run: podman build -t dev -f .devcontainer/Dockerfile .
+      - name: Run all static checks in it
+        run: podman run --rm -v "$PWD:/workspace:ro" dev scripts/check.sh
