@@ -78,8 +78,7 @@ journal_has() { # PID FIELD=VALUE...
 }
 
 # The journal's position now (the newest entry's cursor), to look only at what
-# is written after it. Not "journalctl -n 0 --show-cursor": systemd 239 and
-# 252 print no cursor when they show no entry, which CI found.
+# is written after it.
 journal_cursor() {
     local cursor
     cursor=$(journalctl --no-pager -q -n 1 -o export | sed -n 's/^__CURSOR=//p')
@@ -98,15 +97,21 @@ reboot_cursor_file=/var/tmp/live-tests.reboot-cursor
 register_events_since_reboot() {
     register_events_since "$(cat "$reboot_cursor_file")"
 }
-register_events_since() { # CURSOR
-    [[ -n $1 ]] || { echo "register_events_since: no cursor" >&2; return 1; }
+# The script's journal entries after CURSOR, one JSON object per line.
+# Fields are matched in jq, never by journalctl: with a field match,
+# "journalctl --after-cursor" on systemd 239 and 252 skips the first
+# matching entry (CI found this on AlmaLinux 8 and 9; 257 is fine).
+register_entries_since() { # CURSOR
+    [[ -n $1 ]] || { echo "register_entries_since: no cursor" >&2; return 1; }
     # The script logs just before it exits, and journald writes the entry a
-    # moment later: a test that saw the unit finish can read too early (CI
-    # found this on AlmaLinux 8 and 9). --sync waits for everything logged
-    # so far to be written.
+    # moment later. --sync waits until everything logged so far is written,
+    # so a test that has just seen the unit finish cannot read too early.
     journalctl --sync
-    journalctl --no-pager -q --after-cursor "$1" SYSLOG_IDENTIFIER=fake-edr-register -o json |
-        jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
+    journalctl --no-pager -q --after-cursor "$1" -o json |
+        jq -c 'select(.SYSLOG_IDENTIFIER == "fake-edr-register")'
+}
+register_events_since() { # CURSOR
+    register_entries_since "$1" | jq -r '.FAKE_EDR_REGISTER_EVENT // empty'
 }
 
 # For a failed event check: the script's entries after CURSOR, as JSON lines
