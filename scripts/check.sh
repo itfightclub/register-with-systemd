@@ -36,7 +36,7 @@ lf_only() {
 scripts_executable() {
     local file mode bad=()
     for file in "${scripts[@]}"; do
-        [[ $file == scripts/live-lib.sh ]] && continue # sourced, never run
+        [[ $file == scripts/*-lib.sh ]] && continue # sourced, never run
         mode=$(g ls-files -s -- "$file" | cut -d' ' -f1)
         [[ -z $mode || $mode == 100755 ]] || bad+=("$file")
     done
