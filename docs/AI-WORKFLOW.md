@@ -141,3 +141,25 @@ The static job failed instead. The new RPM build step ran `go build`, which stam
 **Lesson:** the first two fixes went in on a theory, without evidence. Adding the diagnostic first would have saved a round trip. When CI fails in a way that can't be reproduced locally, make the test print what it saw before changing anything.
 
 **Also asked:** the maintainer noticed that the sign step was slow on one run and asked about running gpg headless. Measured, key generation takes about a second; on that run the time went to `dnf install` on a slow runner. gpg already ran with `--batch` and an empty passphrase. Two messages were Claude's own doing and are gone now: the trustdb notice, caused by `--no-auto-check-trustdb`, and an `rpmsign` warning about `GPG_TTY`.
+
+## 2026-12-23: Milestone 5, the golden image
+
+**Asked for:** scenario 11, a golden image whose clones each register once, as themselves, at first boot; and `docs/GOLDEN-IMAGE.md`. Also the milestone 4 review's open point: with `dnf --installroot` on a host where systemd runs, would `%post` see the host's `/run/systemd/system` and act on the host?
+
+**Planned:** Claude doubted the installroot worry: rpm runs scriptlets chrooted into the install root, where `/run` is empty. Instead of changing `%post` on that theory, a new live suite, `installroot` (scenario 11b), tests it on a real systemd host and checks both sides. The golden image needs podman on the runner, so it got its own runner, `run-golden-image.sh`, and its own CI job, `Golden image (AlmaLinux 8|9|10)`. The build-and-sign steps and the podman helpers moved out of `run-live.sh` so both runners share them.
+
+**What the AI got wrong:**
+
+- `podman commit` takes the command of the committed container as the image's CMD. The badly cleaned image was made by committing a container that ran `truncate`, so the clone would have booted into `truncate` instead of systemd. Spotted while writing; the commit now keeps the original CMD.
+- `fake-edrctl management status` exits 1 both for "not registered" and for an unexpected error. The first image check accepted exit 1 alone. It now also requires the text `not registered`.
+- Found by the separate review agent before the first push:
+  - **Every golden-image job would have failed at the first boot.** The image's dnf configuration names the test repository, which was mounted during the build but not when the containers booted. The test-tools install then fails on a repository it cannot read. The reviewer reproduced it with the real EL8, 9 and 10 image filesystems. The clones now get the repository mounted too.
+  - **The empty-machine-ID check could not fail.** The `N-init` images already ship an empty machine ID, so removing the cleanup step would have left the test green. The Containerfile now writes an ID first, as a real build machine would have one.
+  - **The doc claimed that every step was tested.** It now names what is not: `docker build`, a plain chroot, the journal cleanup and the `token clear` recovery.
+  - **An installroot root gets a machine ID** from the systemd package installed into it. The doc did not say so, and a root captured without emptying it would give every clone the same ID, which is the case that cannot be detected. The doc says so now, and the suite prints the size of that file.
+  - "A plain chroot" hides the host's systemd only if the host's `/run` is not bind-mounted into it. Reworded.
+  - Two journal checks reported "ok" if `journalctl` or `jq` failed. They now fail.
+  - `podman build -q` hid the build's output in the logs. Dropped.
+- **Confirmed by the review:** the reviewer ran each release's own dnf in its real image filesystem with `/run/systemd/system` present outside, and `%post` took the image-build branch on all three. The spec was not changed. That experiment had no systemd as PID 1 and no signature checks; CI settles those.
+
+**Not testable here:** the dev container has no podman and no systemd as PID 1, so none of the new tests has run yet.
