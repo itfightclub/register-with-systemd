@@ -1,0 +1,13 @@
+# Scenario 11: a golden image, built the way an image pipeline would build
+# one. run-golden-image.sh builds it with tests/fixtures as the context and
+# the signed test repository mounted at /srv/register-with-systemd.
+#
+# Installing the packages here only enables the units: systemd is not
+# running during a build, so nothing registers. The only cleanup is the
+# machine ID, as docs/GOLDEN-IMAGE.md says.
+ARG RELEASE=9
+FROM quay.io/almalinuxorg/${RELEASE}-init
+COPY register-with-systemd.repo /etc/yum.repos.d/
+RUN dnf -y --disablerepo='*' --enablerepo=register-with-systemd install fake-edr-register \
+    && dnf clean all
+RUN truncate -s 0 /etc/machine-id
