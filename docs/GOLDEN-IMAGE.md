@@ -2,7 +2,7 @@
 
 How to put the agent and fake-edr-register into an image that is cloned to many machines, so that each clone registers once, as itself, at its first boot.
 
-Scenario 11 in `docs/PLAN.md` tests every step below on AlmaLinux 8, 9 and 10 (`scripts/run-golden-image.sh`, and the `installroot` suite in `tests/live/`).
+Scenarios 11 and 11b in `docs/PLAN.md` test this on AlmaLinux 8, 9 and 10: a `podman build` image, two clones of it, a badly cleaned clone (`scripts/run-golden-image.sh`), and `dnf --installroot` on a running system (the `installroot` suite in `tests/live/`). Not tested: `docker build`, a plain chroot, the journal cleanup, and the `token clear` recovery below.
 
 ## What happens when
 
@@ -14,8 +14,8 @@ Scenario 11 in `docs/PLAN.md` tests every step below on AlmaLinux 8, 9 and 10 (`
 
 `%post` tells an image build from a running system by looking for `/run/systemd/system`. It is missing in:
 - a `podman build` or `docker build` step,
-- a plain chroot,
-- `dnf --installroot DIR`, even on a host where systemd runs. rpm runs the scriptlets chrooted into `DIR`, where `/run` is empty, so `%post` only enables the units in `DIR` and leaves the host alone. The `installroot` live suite checks both sides.
+- a chroot that does not bind-mount the host's `/run`,
+- `dnf --installroot DIR`, even on a host where systemd runs. rpm runs the scriptlets chrooted into `DIR`, where `/run` is empty, so `%post` only enables the units in `DIR` and leaves the host alone. The `installroot` live suite checks both sides. Installing systemd into `DIR` writes a machine ID there, though: empty it before you capture the root (see below).
 
 Do not install the packages on a running machine and then capture it as the image. That machine registers at once, and the image carries its registration (see "Clones" below).
 
