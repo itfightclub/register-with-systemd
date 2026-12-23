@@ -69,10 +69,19 @@ for file in /var/lib/fake-edr-register/registered /var/lib/fake-edr/registration
     if [[ -e $file ]]; then fail "$file exists on the host"; rc=1; else ok "no $file on the host"; fi
 done
 journalctl --sync
-if [[ -n $(journalctl --no-pager -q -o json | jq -c 'select(.SYSLOG_IDENTIFIER == "fake-edr-register")') ]]; then
+# Captured first, so a failing journalctl or jq fails the check instead of
+# looking like an empty result.
+if ! entries=$(set -o pipefail; journalctl --no-pager -q -o json | jq -c 'select(.SYSLOG_IDENTIFIER == "fake-edr-register")'); then
+    fail "could not read the host's journal"
+    rc=1
+elif [[ -n $entries ]]; then
     fail "the registration script ran on the host"
     rc=1
 else
     ok "the registration script did not run on the host"
 fi
+# Not a check of our package: dnf installs systemd into the root, and its
+# scriptlet writes a machine ID there. GOLDEN-IMAGE.md says to empty it.
+echo "info $root/etc/machine-id holds $(stat -c %s "$root/etc/machine-id" 2>/dev/null || echo no) bytes"
+
 exit "$rc"

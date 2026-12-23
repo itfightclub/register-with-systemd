@@ -7,6 +7,10 @@
 # machine ID, as docs/GOLDEN-IMAGE.md says.
 ARG RELEASE=9
 FROM quay.io/almalinuxorg/${RELEASE}-init
+# The N-init images ship an empty machine ID. A real build machine, or a
+# dnf --installroot root, has one: write one, so the cleanup step below is
+# tested (check-image.sh fails without it).
+RUN echo 0123456789abcdef0123456789abcdef >/etc/machine-id
 COPY register-with-systemd.repo /etc/yum.repos.d/
 RUN dnf -y --disablerepo='*' --enablerepo=register-with-systemd install fake-edr-register \
     && dnf clean all

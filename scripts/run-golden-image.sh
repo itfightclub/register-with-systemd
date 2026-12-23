@@ -45,8 +45,11 @@ trap finish EXIT
 
 # Privileged, because systemd needs mounts and namespaces. Use only on a
 # throwaway machine such as a CI runner.
+# The image's dnf configuration names the test repository, and dnf fails on
+# a repository it cannot read: mount it, as during the build.
 boot() { # NAME IMAGE
-    sudo podman run -d --name "$1" --privileged --systemd=always -v "$PWD:/repo:ro" "$2" >/dev/null
+    sudo podman run -d --name "$1" --privileged --systemd=always \
+        -v "$PWD:/repo:ro" -v "$artifacts:/srv/register-with-systemd:ro" "$2" >/dev/null
     wait_for_boot "$1"
     add_test_tools "$1"
 }
@@ -60,7 +63,7 @@ read_in() { # NAME FILE KEY   a KEY=VALUE line of FILE in container NAME
 scripts/build-test-repo.sh "$release" "$artifacts"
 
 echo "===== build the golden image (AlmaLinux $release)"
-sudo podman build -q --build-arg "RELEASE=$release" \
+sudo podman build --build-arg "RELEASE=$release" \
     -v "$artifacts:/srv/register-with-systemd:ro" \
     -f tests/golden-image/Containerfile -t "$image" tests/fixtures
 echo "== check the image, without booting it"
