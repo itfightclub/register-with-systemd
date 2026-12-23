@@ -3,8 +3,8 @@
 # hand, the agent runs, reports itself unregistered on /status and in the
 # journal, and reports how systemd runs it.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
-# shellcheck source=../../scripts/live-lib.sh
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
+# shellcheck source=../../../scripts/live-lib.sh
 . scripts/live-lib.sh
 require_live_system
 rc=0

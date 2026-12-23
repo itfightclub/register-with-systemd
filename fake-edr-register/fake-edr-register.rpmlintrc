@@ -1,0 +1,7 @@
+# rpmlint findings that are deliberate in fake-edr-register.
+# The (demo) registration token and the marker are for root only.
+addFilter("non-readable /etc/fake-edr-register/token 600")
+addFilter("non-readable /var/lib/fake-edr-register/registered 600")
+# The drop-in that links the vendor's unit to ours belongs under /etc: it is
+# local configuration, and the vendor's files must not change.
+addFilter("systemd-unit-in-etc /etc/systemd/system/fake-edr.service.d")

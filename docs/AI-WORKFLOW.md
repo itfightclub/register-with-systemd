@@ -105,3 +105,39 @@ The agent was smoke-tested by hand in the dev container before packaging. Every 
 - The network wait did not slow anything down, and no test tool was missing.
 
 The static job failed instead. The new RPM build step ran `go build`, which stamps git information into the binary. In CI the checkout belongs to another user, so git refused and the build stopped with `error obtaining VCS status: exit status 128`. The live jobs had built without trouble, because their build container has no git and Go then skips the stamp. Claude reproduced the failure by pointing `GIT_DIR` at nothing, and fixed it with `-buildvcs=false`: the packages should not depend on git anyway.
+
+## 2026-12-22: Milestone 4, the fake-edr-register package
+
+**Asked for:** the deliverable. That meant the registration script, its oneshot service, the drop-in for the vendor's unit, the demo token, the RPM, and live tests for scenarios 0b, 2a–7, 9, 10, 12 and 13.
+
+**Planned:** the maintainer decided before the work started that fake-edr-register is built on each release, so its `%systemd_*` macros match the systemd it installs on. fake-edr stays built once, on EL9. CI jobs stay parallel. Claude then split the live tests into suites, each in a fresh container, because the scenarios need different starting points: the agent stopped, the agent running, a wrong token in place before install, and no systemd at all.
+
+**What the AI got wrong:**
+
+- **The vendor's control tool would have logged the token.** While planning the token-never-logged test, Claude noticed that journald stores the sending process's command line in the trusted field `_CMDLINE`. `fake-edrctl management token set TOKEN` wrote a journal entry, so the token would have been in the journal. This was fixed in fake-edr before any registration code existed: `token set` no longer writes to the journal, and a Go test asserts it.
+- **The first script test leaked the token into its own output.** The stub `fake-edrctl` recorded its fourth argument, meant to be `--force`, but that argument was the token. The test's own guard caught it: every case fails if the token appears in the output.
+- ShellCheck rejected the test's style (conditions in single quotes, evaluated later). The test was restructured.
+- **`check.sh` would have stopped linting the new package without saying so.** Its release filter compared the release with `1`, and the new package's release is `1.el9`. Spotted while wiring the build in.
+- Found by the separate review agent before the first push:
+  - **Every live test had lost its exec bit, vendor suite included.** Claude set the bits, then ran `git reset` to split the work into commits, which dropped them. `check.sh` had passed before the reset and was not run again before committing. Every suite would have failed with "Permission denied". Lesson: run `check.sh` on what is actually committed.
+  - **`journalctl -b` cannot tell the boots apart in a container.** `podman restart` keeps the host kernel's boot ID, so "this boot" after the reboot would also have returned the events from before it. Three after-reboot checks would have failed on every release. The suite runner now saves a journal cursor before the reboot.
+  - **An empty `/etc/machine-id` would have made every boot re-register.** The marker would have stored an empty ID, and every later run would have taken the clone path. The script now refuses to run without a valid machine ID.
+  - **A test hook was shipped in a root script.** An environment variable could move the paths for the token and the marker. It was removed: the test now runs a copy with four path lines changed, and checks that only those changed.
+  - **After removal, the registration service stayed "active" without a unit file** until the next reboot. `%postun` now stops it after the `daemon-reload`, once the drop-in is gone and stopping it cannot stop the agent.
+  - **CI could have skipped the script tests without anyone noticing.** It now sets `REQUIRE_SCRIPT_TESTS=yes`, so a skip there fails the job.
+  - Noted for milestone 5: with `dnf --installroot` on a host where systemd runs, `%post` would see the host's systemd.
+  - Dismissed: the review suggested a different model name in the commit trailers. The trailer follows the session's attribution instruction.
+
+**Not testable here:** the dev container has no systemd as PID 1 and no podman, so none of the new live suites has run yet. Locally, the script tests (16 cases), the strict unit check, rpmlint on both packages and a syntax check of the built scriptlets all passed. Two mutations were tried: retrying a rejected token, and printing the token. The script tests failed on both.
+
+**CI:** it took four runs to get green, and two of the fixes along the way were wrong.
+- **Run 1:**
+  - The static job failed because sudo does not work in its rootless container. The new `REQUIRE_SCRIPT_TESTS` guard turned that into a failure instead of a silent skip, as the review intended. The job now runs `check.sh` as root, and the script tests run their not-root case as nobody.
+  - The bad-token suite found no "rejected" event on AlmaLinux 8 and 9, although the journal dump showed the entry. Claude blamed `journalctl -n 0 --show-cursor` and changed how the cursor is taken.
+- **Run 2:** the bad-token failure was unchanged. Claude then blamed a race with journald and added `journalctl --sync`. The no-systemd suite also failed on AlmaLinux 10, because the before-reboot cursor was now saved in a container without a journal (Claude's own change from run 1). Claude added a diagnostic that prints what the journal holds whenever an event check fails.
+- **Run 3:** the diagnostic settled it. The same cursor without a field match returned the "rejected" entry. On systemd 239 and 252, `journalctl --after-cursor` combined with a field match skips the first matching entry; 257 does not. The tests now read everything after the cursor and filter in jq. Two queries in the force-and-retry test had the same bug, and would have lost the first retry. The comments describing the two wrong diagnoses were corrected. The maintainer chose to keep `--sync` as a safeguard.
+- **Run 4:** everything passed on AlmaLinux 8.10 (systemd 239), 9.9 (252) and 10.3 (257). The logs were read to confirm that all five suites ran on each release. They show the retry delays of 2 then 4 seconds, the registration finishing before the agent started, the forced registration, the token absent from the journal, logs and `/status`, and only "already registered" after each reboot.
+
+**Lesson:** the first two fixes went in on a theory, without evidence. Adding the diagnostic first would have saved a round trip. When CI fails in a way that can't be reproduced locally, make the test print what it saw before changing anything.
+
+**Also asked:** the maintainer noticed that the sign step was slow on one run and asked about running gpg headless. Measured, key generation takes about a second; on that run the time went to `dnf install` on a slow runner. gpg already ran with `--batch` and an empty passphrase. Two messages were Claude's own doing and are gone now: the trustdb notice, caused by `--no-auto-check-trustdb`, and an `rpmsign` warning about `GPG_TTY`.

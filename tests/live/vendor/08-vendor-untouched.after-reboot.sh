@@ -3,8 +3,8 @@
 # rpm -V reports nothing, and the installed package and the repository's
 # file carry a valid signature from the key the build used.
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.." || exit 1
-# shellcheck source=../../scripts/live-lib.sh
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.." || exit 1
+# shellcheck source=../../../scripts/live-lib.sh
 . scripts/live-lib.sh
 require_live_system
 rc=0

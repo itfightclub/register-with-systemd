@@ -21,17 +21,23 @@ out=$1
 GNUPGHOME=$(mktemp -d)
 export GNUPGHOME
 trap 'gpgconf --kill all >/dev/null 2>&1 || true; rm -rf "$GNUPGHOME"' EXIT
+# A throwaway key needs no web of trust. Without this, gpg asks for a
+# trustdb check after the key is made ("please do a --check-trustdb").
+# It applies to rpmsign's gpg calls too.
+echo 'trust-model always' >"$GNUPGHOME/gpg.conf"
 
 # RSA 4096 with SHA-256: EL10's rpm rejects SHA-1 and weak keys, and RSA
 # verifies on EL8's rpm as well.
 gpg --batch --quiet --passphrase '' --quick-gen-key \
     'register-with-systemd throwaway test key <noreply@example.invalid>' rsa4096 sign 1d
-keyid=$(gpg --list-keys --with-colons --no-auto-check-trustdb | awk -F: '$1 == "pub" { print $5; exit }')
+keyid=$(gpg --list-keys --with-colons | awk -F: '$1 == "pub" { print $5; exit }')
 gpg --armor --export "$keyid" >"$out/RPM-GPG-KEY-register-with-systemd"
 printf '%s\n' "$keyid" >"$out/keyid"
 
 sign_rpms() { # FILE...
-    rpmsign --addsign --define "_gpg_name $keyid" --define "_gpg_digest_algo sha256" "$@" >/dev/null
+    # GPG_TTY tells pinentry where to ask for a passphrase. This key has none
+    # and nothing runs on a terminal, but rpmsign warns when it is unset.
+    GPG_TTY=/dev/null rpmsign --addsign --define "_gpg_name $keyid" --define "_gpg_digest_algo sha256" "$@" >/dev/null
 }
 publish() { # DIR
     createrepo_c --quiet "$1"

@@ -14,11 +14,12 @@ Shows how to register a third-party agent that ships as a vendor-signed RPM with
 | `scripts/verify-units.sh PATH...` or `--all` | Dev container, CI | Strict unit check for files or directories, or every directory in the repo that holds units |
 | `scripts/test-verify-units.sh` | Dev container, CI | Proves the unit check rejects bad units for the right reason |
 | `scripts/check-no-secrets.sh [DIR]` | Dev container, CI | Fails on GitHub tokens and private keys |
-| `scripts/build-rpms.sh OUTDIR` | Dev container, CI | Builds the static binaries and releases 1 and 2 of each RPM, unsigned |
+| `scripts/test-fake-edr-register.sh` | Dev container, CI (needs password-less sudo) | Tests the registration script's logic with a stub `fake-edrctl` |
+| `scripts/build-rpms.sh vendor\|register\|all OUTDIR` | Dev container, CI | Builds releases 1 and 2 of the chosen RPMs, unsigned |
 | `scripts/sign-and-publish.sh OUTDIR` | Dev container (needs `createrepo_c`), CI | Signs with a throwaway key and publishes the good, unsigned and tampered test repositories |
-| `scripts/run-live.sh 8\|9\|10` | CI runner only | Builds once on EL9, boots the release's init container, runs `tests/live/`, reboots, runs the after-reboot tests |
+| `scripts/run-live.sh 8\|9\|10 [SUITE...]` | CI runner only | Builds fake-edr on EL9 and fake-edr-register on the release, then runs each suite in `tests/live/` in a fresh container, with a reboot |
 
-The dev container cannot start units: systemd is not PID 1 and there is no podman. Live tests run only in CI. Live tests are `tests/live/NN-name.sh` (before the reboot) and `NN-name.after-reboot.sh`, using `scripts/live-lib.sh`; each must fail when its feature is broken. When a milestone's work is complete, use the `finish-milestone` skill; reviews use the `reviewer` agent.
+The dev container cannot start units: systemd is not PID 1 and there is no podman. Live tests run only in CI. Live tests are `tests/live/SUITE/NN-name.sh` (before the reboot) and `NN-name.after-reboot.sh`, using `scripts/live-lib.sh`; each suite starts in a fresh container, and each must fail when its feature is broken. When a milestone's work is complete, use the `finish-milestone` skill; reviews use the `reviewer` agent.
 
 ## The boundary
 
