@@ -52,9 +52,12 @@ scripts/
   verify-units.sh              strict unit check (adapted from archive)
   test-verify-units.sh         its self-test (adapted from archive)
   test-fake-edr-register.sh    the registration script's logic, with a stub fake-edrctl
+  build-test-repo.sh           build, sign and publish the test repositories (for both runners)
   run-live.sh live-lib.sh live-tests.sh   run each suite in tests/live/ in a fresh container
+  run-golden-image.sh runner-lib.sh       scenario 11: build a golden image, boot clones of it
 tests/live/SUITE/              one script per scenario, run inside the container: vendor,
-                               register-stopped, register-running, bad-token, no-systemd
+                               register-stopped, register-running, bad-token, no-systemd, installroot
+tests/golden-image/            Containerfile, check-image.sh, check-first-boot.sh
 tests/fixtures/register-with-systemd.repo   test-only dnf repo file, repo id [register-with-systemd] (not shipped)
 docs/
   PLAN.md  AI-WORKFLOW.md  GOLDEN-IMAGE.md
@@ -198,7 +201,7 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 
 ### Golden image
 
-- **Caveat for milestone 5:** `%post` decides "systemd is running" from `/run/systemd/system`. With `dnf --installroot` on a host where systemd runs, that finds the host's systemd: the enable and start calls go to the host and fail quietly, and the image gets no enabled units. Podman builds and chroots without systemd are fine. `docs/GOLDEN-IMAGE.md` must say so, or `%post` must check the root it installs into.
+- **`dnf --installroot` on a host where systemd runs** (raised by the milestone 4 review): the worry was that `%post` would find the host's `/run/systemd/system` and act on the host. rpm runs scriptlets chrooted into the install root, where `/run` is empty, so `%post` should take the image-build branch. Scenario 11b tests it instead of changing `%post` on a theory.
 
 - **Build time.** Installing during an image build only enables units, so there is no marker, no `registration.json` and no `agent_id`.
 - **First boot.** `fake-edr.service` pulls in the oneshot, which registers first.
@@ -258,6 +261,7 @@ Recovery: fix the token, then `systemctl start fake-edr`. Side effect: a manual 
 | 9 | Removal | Agent still active with the same PID and still registered; our unit, drop-in and marker gone; `DropInPaths` empty |
 | 10 | Token never logged | The token appears in no journal entry (`journalctl -o export`), no file under `/var/log` or `/run/log`, and not in `/status` (it may appear in `ps`) |
 | 11 | Golden image | `podman build` from `N-init` installing from the repo: no marker, no `registration.json`, empty machine-id; two containers from it get **different** `agent_id`s at first boot. A second image with stale state and a cleared machine-id is detected and re-registered |
+| 11b | `dnf --installroot` | In a booted `N-init` container, installing into an empty root enables both units in that root and registers nothing there; on the host nothing is installed, enabled, started or registered, before and after a reboot |
 | 12 | Force | `fake-edr-register --force` gives a new `agent_id` and updates the marker |
 | 14 | Vendor upgrade and removal | The vendor package's own scriptlets on each release: upgrading a running, enabled agent keeps it enabled and restarts it with the new version (new PID, journal shows release 2); removal stops and disables it and systemd forgets the unit. Runs last |
 | 13 | No systemd | In a plain `almalinux:N` container (not `-init`): installing fake-edr-register enables both units (symlinks in `multi-user.target.wants`), prints "registration will happen at first boot", and registers and starts nothing (no marker, no `registration.json`); `fake-edr run` started by hand serves `/status` with `systemd.booted:false` and `error:"not running on a systemd system"`; `fake-edrctl control start` exits 69 |
@@ -279,7 +283,7 @@ The `protect-main` ruleset exists with no required checks. Each check is added a
 | 2 | **AI workflow and checks** | `CLAUDE.md` commands, `.claude/settings.json` with the edit hook (gofmt/go vet, shellcheck, strict unit check, actionlint, rpmlint), the reviewer agent, the `finish-milestone` skill, the first `docs/AI-WORKFLOW.md` entries, `verify-units.sh` + self-test, `check-no-secrets.sh` + self-test, `check.sh`, the CI job `Static checks (AlmaLinux 9)` | Done (PR #2) |
 | 3 | **fake-edr** (vendor package) | The Go daemon and `fake-edrctl`, its unit and config, the signed RPM, the local signed dnf repo, live tests on AlmaLinux 8, 9 and 10: scenarios 0, 1, 8 and 14 | Done (PR #3) |
 | 4 | **fake-edr-register** (the deliverable) | The registration script, oneshot service, drop-in and RPM, the script's own tests, live-test suites; scenarios 0b, 2a–7, 9, 10, 12 and 13 | Done (PR #4) |
-| 5 | **Golden image** | Scenario 11 + `docs/GOLDEN-IMAGE.md` | |
+| 5 | **Golden image** | Scenarios 11 and 11b + `docs/GOLDEN-IMAGE.md`, the CI job `Golden image (AlmaLinux 8\|9\|10)` | |
 | 6 | **README and final review** | The full README (vendor-package explanation, warning about tokens baked into RPMs) and a whole-repo review | |
 
 A milestone is done when `scripts/check.sh` passes, CI is green on 8, 9 and 10 (from milestone 3 on), a separate reviewer pass has run, and `docs/AI-WORKFLOW.md` has an honest dated entry. The status column is updated in each milestone's PR.
